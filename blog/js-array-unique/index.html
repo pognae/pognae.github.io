@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</title>
+    <meta
+      name="description"
+      content="문자열 배열은 [...new Set(arr)] 한 줄, 객체 배열은 id 기준 filter나 Map. 남길 값을 첫 번째로 할지 마지막으로 할지, NaN이 사라지는 함정까지 예제로 정리했다."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-array-unique/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지" />
+    <meta
+      property="og:description"
+      content="문자열은 Set, 객체 배열은 id 기준 filter 또는 Map. 남길 값 선택과 NaN 함정까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-array-unique/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="자바스크립트 배열 중복 제거" />
+    <meta property="article:published_time" content="2026-12-05" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지",
+        "description": "Set, filter+indexOf, Map으로 문자열 배열과 객체 배열의 중복을 제거하는 방법과 주의점.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-05",
+        "dateModified": "2026-12-05",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-array-unique/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "자바스크립트 배열 중복 제거",
+            "item": "https://monopoint.app/blog/js-array-unique/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</h1>
+        <p class="lead">
+          문자열과 숫자는 한 줄로 끝난다. 객체 배열은 "무엇을 같다고 볼지"를 먼저 정해야 한다. 세
+          가지 중에 골라 쓴다.
+        </p>
+        <p class="meta-line">2026-12-05 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. Set — 문자열·숫자 배열</h2>
+        <p>가장 짧다. 값이 처음 나온 순서를 유지한다.</p>
+
+        <pre><code>const arr = ['a', 'b', 'a', 'c', 'b'];
+
+[...new Set(arr)];            // ['a', 'b', 'c']
+Array.from(new Set(arr));     // ['a', 'b', 'c'] (같은 결과)</code></pre>
+
+        <p>
+          <code>Set</code>은 값을 하나만 담는 집합이라 넣을 때 중복이 사라진다. 다시 배열로 바꾸려면
+          전개 연산자(<code>...</code>)나 <code>Array.from</code>을 쓴다.
+        </p>
+
+        <h2>2. filter + indexOf — 중복된 값을 따로 보고 싶을 때</h2>
+        <p>
+          <code>indexOf</code>는 같은 값이 여러 개면 <em>처음 나온 위치</em>를 돌려준다. 현재 위치와
+          같으면 첫 번째, 다르면 두 번째 이후다.
+        </p>
+
+        <pre><code>const arr = ['a', 'b', 'a', 'c', 'b'];
+
+arr.filter((v, i) =&gt; arr.indexOf(v) === i);  // ['a', 'b', 'c']
+arr.filter((v, i) =&gt; arr.indexOf(v) !== i);  // ['a', 'b']  ← 중복으로 나온 값만</code></pre>
+
+        <p>어떤 값이 두 번 이상 들어갔는지 목록으로 뽑을 때 두 번째 줄을 쓴다.</p>
+
+        <h2>3. 객체 배열 — id 기준</h2>
+        <p>
+          객체는 값이 아니라 참조로 비교된다. <code>{ id: 1 }</code>이 두 개 있어도 서로 다른
+          객체라서 <code>Set</code>으로는 안 걸러진다. 기준 컬럼을 정해서 비교한다.
+        </p>
+
+        <pre><code>const users = [
+  { id: 1, name: 'kim' },
+  { id: 2, name: 'lee' },
+  { id: 1, name: 'park' },
+];
+
+// 첫 번째 값을 남긴다
+users.filter((u, i) =&gt; users.findIndex((x) =&gt; x.id === u.id) === i);
+// [{ id: 1, name: 'kim' }, { id: 2, name: 'lee' }]</code></pre>
+
+        <p>마지막 값을 남기려면 <code>Map</code>이 편하다. 같은 키로 다시 넣으면 값만 바뀐다.</p>
+
+        <pre><code>// 마지막 값을 남긴다
+const byId = new Map(users.map((u) =&gt; [u.id, u]));
+[...byId.values()];
+// [{ id: 1, name: 'park' }, { id: 2, name: 'lee' }]
+
+// 첫 번째 값을 남기되 Map을 쓰고 싶다면
+const first = new Map();
+users.forEach((u) =&gt; {
+  if (!first.has(u.id)) first.set(u.id, u);
+});
+[...first.values()];  // id 1은 kim</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">상황</th>
+                <th scope="col">쓰는 방법</th>
+                <th scope="col">남는 값</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>문자열·숫자 배열</td>
+                <td><code>[...new Set(arr)]</code></td>
+                <td>처음 값</td>
+              </tr>
+              <tr>
+                <td>중복된 값만 뽑기</td>
+                <td><code>filter</code> + <code>indexOf</code></td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <td>객체 배열, 처음 값</td>
+                <td><code>filter</code> + <code>findIndex</code></td>
+                <td>첫 번째</td>
+              </tr>
+              <tr>
+                <td>객체 배열, 마지막 값</td>
+                <td><code>new Map(...)</code></td>
+                <td>마지막</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>Set은 객체를 참조로 비교한다.</strong> <code>[...new Set([{ id: 1 }, { id: 1 }])]</code>은
+            길이가 2다. 내용이 같아도 같은 객체가 아니기 때문이다. 객체 배열에는 쓰지 않는다.
+          </li>
+          <li>
+            <strong>filter + indexOf는 <code>NaN</code>을 못 찾는다.</strong>
+            <code>[NaN, NaN].filter((v, i, a) =&gt; a.indexOf(v) === i)</code>의 결과는
+            <code>[]</code>다. <code>indexOf(NaN)</code>이 항상 <code>-1</code>을 돌려주기 때문이다.
+            <code>Set</code>은 <code>[NaN]</code> 하나를 남긴다. 숫자 배열에 <code>NaN</code>이 섞일
+            수 있으면 <code>Set</code>을 쓴다.
+          </li>
+          <li>
+            <strong>filter + indexOf는 느리다.</strong> 항목마다 배열 전체를 다시 훑어서 O(n²)이다.
+            수천 건이면 <code>Set</code>이나 <code>Map</code>으로 바꾼다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+            <li><a href="/blog/camelcase-snakecase/">카멜케이스 ↔ 스네이크케이스 변환 — JS 정규식 3줄</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

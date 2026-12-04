@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</title>
+    <meta
+      name="description"
+      content="같은 값이 여러 번 들어간 행을 찾고 하나만 남겨 지우는 SQL. GROUP BY HAVING COUNT(*)로 확인하고 ROW_NUMBER() OVER (PARTITION BY ...)로 지우는 순서와 MySQL·Oracle·SQL Server 문법 차이."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-duplicate-rows/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT" />
+    <meta
+      property="og:description"
+      content="GROUP BY HAVING COUNT(*)로 중복을 세고, ROW_NUMBER()로 남길 행을 정해 지우는 쿼리와 DB별 문법 차이."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-duplicate-rows/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL 중복 데이터 조회·삭제" />
+    <meta property="article:published_time" content="2026-12-05" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT",
+        "description": "GROUP BY HAVING COUNT(*)로 중복을 확인하고 ROW_NUMBER() OVER (PARTITION BY ...)로 남길 행을 정해 삭제하는 방법.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-05",
+        "dateModified": "2026-12-05",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-duplicate-rows/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL 중복 데이터 조회·삭제",
+            "item": "https://monopoint.app/blog/sql-duplicate-rows/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</h1>
+        <p class="lead">
+          같은 이메일로 가입한 행이 3개 있다. 먼저 몇 개인지 세고, 남길 행을 정한 다음 지운다. 이
+          순서를 지키면 실수로 다 지우는 일이 없다.
+        </p>
+        <p class="meta-line">2026-12-05 · 까치머리 · SQLite 3.46에서 실행 결과 확인</p>
+      </header>
+
+      <article class="post-body">
+        <p>아래 예제는 이 표를 기준으로 한다.</p>
+
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">users 테이블 예제 데이터</caption>
+            <thead>
+              <tr>
+                <th scope="col">id</th>
+                <th scope="col">email</th>
+                <th scope="col">created_at</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>kim@test.com</td><td>2026-11-01</td></tr>
+              <tr><td>2</td><td>lee@test.com</td><td>2026-11-02</td></tr>
+              <tr><td>3</td><td>kim@test.com</td><td>2026-11-05</td></tr>
+              <tr><td>4</td><td>park@test.com</td><td>2026-11-07</td></tr>
+              <tr><td>5</td><td>kim@test.com</td><td>2026-11-03</td></tr>
+              <tr><td>6</td><td>lee@test.com</td><td>2026-11-09</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>1. 중복 확인 — GROUP BY + HAVING COUNT(*)</h2>
+        <p>어떤 값이 몇 번 들어갔는지부터 센다. 지우기 전에 반드시 이걸 먼저 돌린다.</p>
+
+        <pre><code>SELECT email, COUNT(*) AS cnt
+FROM users
+GROUP BY email
+HAVING COUNT(*) &gt; 1
+ORDER BY cnt DESC;</code></pre>
+
+        <p>결과는 두 줄이다.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">email</th><th scope="col">cnt</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>kim@test.com</td><td>3</td></tr>
+              <tr><td>lee@test.com</td><td>2</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <code>GROUP BY</code>는 값이 같은 행을 하나로 묶어 버리기 때문에, 어떤 행이 남고 어떤 행이
+          지워질지는 알려 주지 않는다. 그건 다음 단계에서 정한다.
+        </p>
+
+        <h2>2. 남길 행 정하기 — ROW_NUMBER()</h2>
+        <p>
+          <code>ROW_NUMBER()</code>는 <code>PARTITION BY</code>로 묶은 그룹마다 1부터 번호를
+          매긴다. <code>ORDER BY</code>에 적은 기준으로 정렬해서 매기므로, 1번이 "남길 행"이 된다.
+        </p>
+
+        <pre><code>SELECT id, email, created_at,
+       ROW_NUMBER() OVER (
+         PARTITION BY email
+         ORDER BY created_at DESC, id DESC
+       ) AS rn
+FROM users
+ORDER BY email, rn;</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">id</th>
+                <th scope="col">email</th>
+                <th scope="col">created_at</th>
+                <th scope="col">rn</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>3</td><td>kim@test.com</td><td>2026-11-05</td><td>1</td></tr>
+              <tr><td>5</td><td>kim@test.com</td><td>2026-11-03</td><td>2</td></tr>
+              <tr><td>1</td><td>kim@test.com</td><td>2026-11-01</td><td>3</td></tr>
+              <tr><td>6</td><td>lee@test.com</td><td>2026-11-09</td><td>1</td></tr>
+              <tr><td>2</td><td>lee@test.com</td><td>2026-11-02</td><td>2</td></tr>
+              <tr><td>4</td><td>park@test.com</td><td>2026-11-07</td><td>1</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <code>created_at DESC</code>니까 최신 행이 1번이다. 같은 날짜가 있으면
+          <code>id DESC</code>가 순서를 확정한다. 이 두 번째 기준이 없으면 실행할 때마다 남는 행이
+          달라질 수 있다.
+        </p>
+
+        <h2>3. 삭제 — rn &gt; 1인 id만</h2>
+        <p>지울 id를 서브쿼리로 뽑아서 그 id만 지운다. 원본 표는 그대로 두고 조건만 건다.</p>
+
+        <pre><code>DELETE FROM users
+WHERE id IN (
+  SELECT id FROM (
+    SELECT id,
+           ROW_NUMBER() OVER (
+             PARTITION BY email
+             ORDER BY created_at DESC, id DESC
+           ) AS rn
+    FROM users
+  ) t
+  WHERE rn &gt; 1
+);</code></pre>
+
+        <p>지운 뒤 다시 조회하면 세 행만 남는다.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">id</th>
+                <th scope="col">email</th>
+                <th scope="col">created_at</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>3</td><td>kim@test.com</td><td>2026-11-05</td></tr>
+              <tr><td>4</td><td>park@test.com</td><td>2026-11-07</td></tr>
+              <tr><td>6</td><td>lee@test.com</td><td>2026-11-09</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>DB별 삭제 문법</h2>
+        <p>
+          서브쿼리 형태는 MySQL 8.0·PostgreSQL·SQLite에서 그대로 된다. Oracle과 SQL Server는 조금
+          다르다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">DB</th>
+                <th scope="col">삭제 방법</th>
+                <th scope="col">비고</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>MySQL 8.0 / PostgreSQL / SQLite</td>
+                <td><code>DELETE … WHERE id IN (SELECT …)</code></td>
+                <td>위 쿼리 그대로</td>
+              </tr>
+              <tr>
+                <td>Oracle</td>
+                <td><code>WHERE rowid IN (…)</code></td>
+                <td>고유 키가 없어도 된다</td>
+              </tr>
+              <tr>
+                <td>SQL Server</td>
+                <td><code>WITH … DELETE FROM …</code></td>
+                <td>CTE를 직접 지운다</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code>-- Oracle
+DELETE FROM users
+WHERE rowid IN (
+  SELECT rid FROM (
+    SELECT rowid AS rid,
+           ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at DESC) AS rn
+    FROM users
+  )
+  WHERE rn &gt; 1
+);
+
+-- SQL Server
+WITH d AS (
+  SELECT *,
+         ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at DESC) AS rn
+  FROM users
+)
+DELETE FROM d WHERE rn &gt; 1;</code></pre>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>ORDER BY에 고유 키를 꼭 넣는다.</strong> <code>created_at</code>만 넣으면 같은
+            시각에 들어온 행 중 무엇이 남을지 보장되지 않는다. <code>id DESC</code> 같은 값을 하나 더
+            붙인다.
+          </li>
+          <li>
+            <strong>지우기 전에 SELECT로 id를 본다.</strong> 3번 쿼리에서
+            <code>DELETE</code>를 <code>SELECT id</code>로 바꿔 먼저 돌려 보면 몇 행이 지워질지
+            정확히 나온다. 트랜잭션(<code>BEGIN</code>)으로 감싸고 확인 후 커밋한다.
+          </li>
+          <li>
+            <strong>MySQL에서 1093 에러가 나면 파생 테이블로 감싼다.</strong>
+            <code>DELETE FROM users WHERE id IN (SELECT id FROM users …)</code>처럼 같은 표를 바로
+            읽으면 <em>You can't specify target table</em> 에러가 날 수 있다. 위 쿼리처럼
+            <code>) t</code>로 한 번 감싸면 된다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준</a></li>
+            <li><a href="/blog/camelcase-snakecase/">카멜케이스 ↔ 스네이크케이스 변환 — JS 정규식 3줄</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
