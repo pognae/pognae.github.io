@@ -15,8 +15,8 @@
 
 | 경로 | 역할 |
 | --- | --- |
-| `index.html` | 홈. 소개, 두 카테고리, 최신 가이드 3편(예정), 작성 원칙, FAQ |
-| `blog/index.html` | 가이드 전체 목록. 12월 발행 예정 25편과 날짜 |
+| `index.html` | 홈. 짧은 소개 + 최근 글 3편 |
+| `blog/index.html` | 발행한 글 목록 |
 | `about/index.html` | 운영자 소개(경력 범위·검증 방식·공개 범위) |
 | `privacy/index.html` | 개인정보처리방침(광고 쿠키·호스팅·권리) |
 | `terms/index.html` | 이용약관 |
@@ -99,15 +99,17 @@ git push origin main
 확인 항목: 모바일 폭에서 메뉴·표가 넘치지 않는지, 다크 모드 가독성, `ads.txt` 내용,
 HTTPS 유지(Settings → Pages), Actions 워크플로 성공.
 
-## 가이드 추가 절차 (Day 4부터)
+## 글 추가 절차 (Day 4 개편 이후)
 
-1. `/blog/<영문-슬러그>/index.html`을 만든다. 기존 글의 `<head>`(title·description·
-   canonical·OG·Article JSON-LD)를 복사해 값만 바꾼다.
-2. 본문에 **마지막 확인 날짜**와 프로그램 버전을 적는다. 표·단계 목록·FAQ를 포함한다.
-3. `blog/index.html`의 목록에서 해당 항목을 링크로 바꾸고 `예정` 배지를 제거한다.
-4. `index.html`의 최신 가이드 3편을 갱신한다.
-5. `sitemap.xml`에 새 주소를 추가하고 `lastmod`를 발행일로 바꾼다.
-6. `python3 scripts/verify.py`로 링크·메타를 검사한 뒤 커밋·푸시한다.
+1. `/blog/<영문-슬러그>/index.html`을 만든다. 기존 글의 `<head>`(title·description·canonical·OG·TechArticle JSON-LD·BreadcrumbList)를 복사해 값만 바꾼다.
+2. 본문은 **"제목 = 검색 키워드, 본문 = 핵심 코드 1개 + 실행 예시(입력→결과) + 주의점 2~3줄"** 구조로 쓴다.
+   인사말·서론·"~합니다" 설명서 톤은 넣지 않는다. 실행 결과는 실제로 돌려 본 값만 적는다.
+3. 목록(`blog/index.html`)과 홈(`index.html`)의 최근 글에 **실제 발행한 글만** 추가한다. `예정`·`준비 중` 항목은 만들지 않는다.
+4. `sitemap.xml`에 새 주소를 넣고 `/`·`/blog/`의 `lastmod`를 발행일로 바꾼다.
+5. `python3 scripts/verify.py` → `/workspace/pognae.github.io`로 복사 → 커밋·푸시 → Actions 성공·라이브 200 확인 →
+   서치콘솔 URL 검사에서 색인 생성 요청.
+6. 쓰는 CSS 클래스: `.shell`·`.page`·`.page-header`·`.post-header`·`.post-body`·`.post-list`·`.post-item`·
+   `.label.sql`/`.label.js`·`.well`·`.table-wrap`. 새 클래스를 늘리지 말고 이 안에서 해결한다.
 
 ## 로컬 점검
 
