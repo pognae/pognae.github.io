@@ -1,0 +1,71 @@
+name: Deploy static site (monopoint.app)
+
+# monopoint.app 정적 사이트 배포.
+# 기존 3년 다이어리 저장소의 Jekyll 워크플로(pages.yml)를 대체한다.
+# Jekyll·Ruby·Node 빌드 단계 없이 HTML을 그대로 GitHub Pages에 올린다.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify required files
+        run: |
+          set -e
+          for f in index.html 404.html ads.txt CNAME robots.txt sitemap.xml \
+                   about/index.html privacy/index.html terms/index.html contact/index.html; do
+            test -f "$f" || { echo "missing: $f"; exit 1; }
+          done
+          grep -q "pub-5461344534519122" ads.txt
+          test "$(tr -d '[:space:]' < CNAME)" = "monopoint.app"
+          test -f assets/style.css
+          test -f assets/og-image.png
+          echo "Required files OK"
+
+      - name: Build artifact
+        run: |
+          set -e
+          mkdir -p _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' \
+            --exclude 'README.md' --exclude 'scripts' ./ _site/
+          test -f _site/index.html
+          test -f _site/CNAME
+          echo "Artifact files: $(find _site -type f | wc -l)"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

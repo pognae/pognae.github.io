@@ -1,26 +1,19 @@
-title: 3년 다이어리
-description: 오늘과 3년 전 오늘을 한 화면에 보는 블렛 일기
+title: monopoint
+description: 실전 IT·업무 자동화 · 디지털 행정 노트
 url: "https://monopoint.app"
 baseurl: ""
 lang: ko-KR
 timezone: Asia/Seoul
 
-# 실제 사이트는 Vite 빌드 산출물이 저장소 루트에 펼쳐진 뒤 Jekyll이 그대로 복사하는 방식이다.
-# (scripts/generate-sitemap.mjs 참고) 빌드에 필요 없는 원본 소스는 결과물에서 제외한다.
+# 정적 HTML을 그대로 올리는 사이트다. Jekyll은 front matter가 없는 파일을
+# 손대지 않고 _site로 복사하는 역할만 한다(기존 pages.yml 워크플로가
+# `bundle exec jekyll build`를 호출하므로 이 파일이 필요하다).
 exclude:
   - Gemfile
   - Gemfile.lock
   - README.md
-  - package.json
-  - package-lock.json
-  - tsconfig.json
-  - vite.config.ts
-  - vitest.config.ts
-  - tailwind.config.js
-  - postcss.config.js
-  - src
   - scripts
-  - public
-  - node_modules
-  - vendor
-  - .env.example
+  - docs
+  - .github
+  - _posts
+  - _posts-pending
