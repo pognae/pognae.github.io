@@ -52,7 +52,7 @@
 나중에 권한이 생기면 `docs/pages-static.example.yml`로 교체해 Jekyll·Ruby 단계를 없앨 수
 있습니다. 단, **둘을 동시에 `.github/workflows/`에 두면 Pages 배포가 충돌합니다.**
 
-## Day 2 배포 절차 (아직 실행하지 않음)
+## Day 2 배포 절차 (2026-12-04 실행 완료)
 
 ```bash
 cd /workspace/pognae.github.io
@@ -73,6 +73,23 @@ git add -A
 git commit -m "feat: 실전 IT·업무 자동화·디지털 행정 노트로 사이트 전환"
 git push origin main
 ```
+
+2026-12-04 실행 결과: 커밋 `abef454`, Actions 런 `47297178870` build·deploy 성공, 위 주소 전부 200과
+없는 주소 404를 실제 도메인에서 확인했다.
+
+## 3년 다이어리 `/diary/` 보존
+
+기존 3년 다이어리 웹앱은 루트에서 `https://monopoint.app/diary/`로 옮겼다.
+
+- 사이트: `/workspace/3year-diary` (저장소 커밋 `099eac3` 기준 빌드 산출물은 `dist/`)
+- 배포본: 이 저장소의 `diary/` — `dist/`의 `index.html`·`about`·`articles`·`contact`·`faq`·`guide`·
+  `privacy`·`terms`·`assets`·`favicon.svg`·`og-image.png`를 복사하고, `href`/`src`의 `/...`를
+  `/diary/...`로, `https://monopoint.app...`을 `https://monopoint.app/diary...`로 바꿔 넣었다.
+- 같은 도메인·같은 경로 체계라 브라우저 `localStorage`(`3year-diary:v1:*`)의 일기 데이터는 그대로 이어진다.
+- **다시 빌드할 때**는 `VITE_BASE_PATH=/diary/ npm run build`가 필요하다(이 환경에는 `node`가 없어
+  2026-12-04에는 기존 `dist/` 산출물을 썼다). 빌드 후에는 같은 경로 치환을 다시 적용하고,
+  `diary/404.html`·`CNAME`·`ads.txt`·`robots.txt`·`sitemap.xml`·소유 확인 파일은 `diary/`로 복사하지 않는다.
+- `sitemap.xml`에는 `/diary/`와 그 하위 페이지(가이드·FAQ·칼럼 12편 등)도 함께 넣어 두었다.
 
 배포 후 확인할 주소(모두 200이어야 함):
 `/`, `/blog/`, `/about/`, `/privacy/`, `/terms/`, `/contact/`, `/ads.txt`,
