@@ -6,7 +6,7 @@
     <title>글 목록 — SQL·JavaScript 메모 | monopoint</title>
     <meta
       name="description"
-      content="monopoint에 올린 글 목록입니다. SQL 중복 제거·케이스 변환·배열 중복 제거처럼 초급 개발자가 실무에서 검색해 쓰는 쿼리와 스니펫을 짧게 정리했습니다."
+      content="monopoint에 올린 글 목록입니다. SQL 중복 제거·NULL 처리·날짜 포맷, 자바스크립트 배열 중복 제거·날짜 포맷처럼 초급 개발자가 실무에서 검색해 쓰는 쿼리와 스니펫을 짧게 정리했습니다."
     />
     <link rel="canonical" href="https://monopoint.app/blog/" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -75,6 +75,35 @@
 
       <ul class="post-list">
         <li class="post-item">
+          <h2><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></h2>
+          <span class="post-meta">2026-12-06 · <span class="label sql">SQL</span></span>
+          <p class="post-desc">
+            <code>COALESCE(phone, '없음')</code> 하나면 DB를 안 가린다. MySQL은
+            <code>IFNULL</code>, Oracle은 <code>NVL</code>, SQL Server는
+            <code>ISNULL</code>. NULL이 산술식을 통째로 날려버리는 표와 집계에서
+            <code>COUNT(*)</code>를 써야 하는 이유까지.
+          </p>
+        </li>
+        <li class="post-item">
+          <h2><a href="/blog/js-date-format/">자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</a></h2>
+          <span class="post-meta">2026-12-06 · <span class="label js">JS</span></span>
+          <p class="post-desc">
+            <code>getFullYear</code>·<code>getMonth() + 1</code>·<code>padStart(2, '0')</code>로
+            오늘 날짜를 <code>2026-12-06 06:04:42</code> 형태로. <code>toISOString()</code>이
+            9시간 전 날짜를 주는 이유와 오전 9시 전 하루 전 날짜 함정.
+          </p>
+        </li>
+        <li class="post-item">
+          <h2><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리</a></h2>
+          <span class="post-meta">2026-12-06 · <span class="label sql">SQL</span></span>
+          <p class="post-desc">
+            MySQL <code>DATE_FORMAT '%Y-%m-%d %H:%i:%s'</code>, Oracle·PostgreSQL
+            <code>TO_CHAR 'YYYY-MM-DD HH24:MI:SS'</code>, SQL Server
+            <code>CONVERT(..., 120)</code>. <code>%m</code>·<code>%i</code>·<code>MM</code>·<code>mi</code>
+            에서 틀리는 자리와 인덱스 주의점.
+          </p>
+        </li>
+        <li class="post-item">
           <h2>
             <a href="/blog/sql-duplicate-rows/"
               >SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT 비교</a
@@ -119,8 +148,7 @@
 
       <div class="well" style="margin-top: 30px">
         <p>새 글은 매일 아침 세 편씩 올린다. 다뤘으면 하는 코드가 있으면 <a href="/contact/">문의</a>로 알려 주면 된다.</p>
-      </div>
-    </main>
+      </div>    </main>
 
     <footer class="site-footer">
       <div class="shell">

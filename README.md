@@ -23,6 +23,7 @@
 | `contact/index.html` | 문의(이메일만, 양식 없음) |
 | `404.html` | GitHub Pages 404 |
 | `assets/style.css` | 전체 스타일(라이트/다크, 반응형) |
+| `assets/copy.js` | 글 페이지의 `<pre>` 코드 블록에 '복사' 버튼을 붙인다(없어도 본문은 그대로) |
 | `assets/og-image.png` | OG 이미지 1200×630 |
 | `assets/favicon.svg` | 사이트 아이콘 |
 | `ads.txt` | `pub-5461344534519122` |
@@ -110,6 +111,8 @@ HTTPS 유지(Settings → Pages), Actions 워크플로 성공.
    서치콘솔 URL 검사에서 색인 생성 요청.
 6. 쓰는 CSS 클래스: `.shell`·`.page`·`.page-header`·`.post-header`·`.post-body`·`.post-list`·`.post-item`·
    `.label.sql`/`.label.js`·`.well`·`.table-wrap`. 새 클래스를 늘리지 말고 이 안에서 해결한다.
+7. 글 페이지 맨 아래 `<script src="/assets/copy.js" defer></script>`를 넣으면 모든 `<pre>`에
+   '복사' 버튼이 자동으로 붙는다(체류시간·복붙 편의용, 2026-12-06 추가).
 
 ## 로컬 점검
 

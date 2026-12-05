@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리</title>
+    <meta
+      name="description"
+      content="같은 시각을 MySQL은 DATE_FORMAT '%Y-%m-%d %H:%i:%s', Oracle·PostgreSQL은 TO_CHAR 'YYYY-MM-DD HH24:MI:SS', SQL Server는 CONVERT 120으로 뽑는다. 포맷 문자 혼동과 인덱스 주의점까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-date-format/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리" />
+    <meta
+      property="og:description"
+      content="네 DB의 날짜 포맷 함수와 포맷 문자, %m과 %i, mm과 MM에서 틀리는 자리."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-date-format/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL 날짜 포맷 변환 정리" />
+    <meta property="article:published_time" content="2026-12-06" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리",
+        "description": "MySQL·Oracle·PostgreSQL·SQL Server의 날짜 포맷 함수와 포맷 문자 비교.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-06",
+        "dateModified": "2026-12-06",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-date-format/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL 날짜 포맷 변환",
+            "item": "https://monopoint.app/blog/sql-date-format/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리</h1>
+        <p class="lead">
+          함수 이름보다 포맷 문자가 문제다. <code>%m</code>과 <code>%i</code>, <code>MM</code>과
+          <code>mi</code>가 DB마다 다른 뜻이라 결과가 조용히 틀어진다.
+        </p>
+        <p class="meta-line">2026-12-06 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. 결론 표</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">DB</th>
+                <th scope="col">함수</th>
+                <th scope="col">2026-12-06 06:04:42 뽑기</th>
+                <th scope="col">결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>MySQL / MariaDB</td>
+                <td><code>DATE_FORMAT</code></td>
+                <td><code>DATE_FORMAT(t, '%Y-%m-%d %H:%i:%s')</code></td>
+                <td>2026-12-06 06:04:42</td>
+              </tr>
+              <tr>
+                <td>Oracle</td>
+                <td><code>TO_CHAR</code></td>
+                <td><code>TO_CHAR(t, 'YYYY-MM-DD HH24:MI:SS')</code></td>
+                <td>2026-12-06 06:04:42</td>
+              </tr>
+              <tr>
+                <td>PostgreSQL</td>
+                <td><code>TO_CHAR</code></td>
+                <td><code>TO_CHAR(t, 'YYYY-MM-DD HH24:MI:SS')</code></td>
+                <td>2026-12-06 06:04:42</td>
+              </tr>
+              <tr>
+                <td>SQL Server</td>
+                <td><code>CONVERT</code></td>
+                <td><code>CONVERT(varchar(19), t, 120)</code></td>
+                <td>2026-12-06 06:04:42</td>
+              </tr>
+              <tr>
+                <td>SQLite</td>
+                <td><code>strftime</code></td>
+                <td><code>strftime('%Y-%m-%d %H:%M:%S', t)</code></td>
+                <td>2026-12-06 06:04:42</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          MySQL은 <code>%</code>를 붙이고, Oracle·PostgreSQL은 붙이지 않는다. SQL Server는 스타일
+          번호를 쓰거나 <code>FORMAT</code>에 .NET 패턴을 넣는다.
+        </p>
+
+        <h2>2. MySQL — DATE_FORMAT</h2>
+        <pre><code>SELECT DATE_FORMAT(NOW(), '%Y-%m-%d');           -- 2026-12-06
+SELECT DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s');  -- 2026-12-06 06:04:42
+SELECT DATE_FORMAT(NOW(), '%Y-%m');              -- 2026-12  (월별 그룹)
+SELECT DATE_FORMAT(NOW(), '%d/%m/%Y');           -- 06/12/2026</code></pre>
+
+        <h2>3. Oracle·PostgreSQL — TO_CHAR</h2>
+        <pre><code>-- Oracle
+SELECT TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') FROM DUAL;
+SELECT TO_CHAR(SYSDATE, 'YYYY-MM') FROM DUAL;          -- 2026-12
+
+-- PostgreSQL
+SELECT TO_CHAR(created_at, 'YYYY-MM-DD HH24:MI:SS') FROM post;
+SELECT TO_CHAR(created_at, 'YYYY-MM') FROM post;</code></pre>
+        <p>
+          <code>HH</code>가 아니라 <code>HH24</code>를 쓴다. <code>HH</code>만 쓰면 06시와 18시가 둘 다
+          <code>06</code>으로 나온다.
+        </p>
+
+        <h2>4. SQL Server — CONVERT / FORMAT</h2>
+        <pre><code>SELECT CONVERT(varchar(10), GETDATE(), 23);   -- 2026-12-06
+SELECT CONVERT(varchar(19), GETDATE(), 120);  -- 2026-12-06 06:04:42
+SELECT CONVERT(char(7),     GETDATE(), 23);   -- 2026-12
+SELECT FORMAT(GETDATE(), 'yyyy-MM-dd HH:mm:ss');  -- 2026-12-06 06:04:42</code></pre>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">스타일</th>
+                <th scope="col">결과</th>
+                <th scope="col">형식</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>23</td>
+                <td>2026-12-06</td>
+                <td>yyyy-mm-dd</td>
+              </tr>
+              <tr>
+                <td>120</td>
+                <td>2026-12-06 06:04:42</td>
+                <td>yyyy-mm-dd hh:mi:ss (24시간)</td>
+              </tr>
+              <tr>
+                <td>112</td>
+                <td>20261206</td>
+                <td>yyyymmdd</td>
+              </tr>
+              <tr>
+                <td>103</td>
+                <td>06/12/2026</td>
+                <td>dd/mm/yyyy</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <code>FORMAT</code>은 SQL Server 2012부터다. 행이 수백만 건이면 <code>CONVERT</code>가 훨씬
+          빠르다.
+        </p>
+
+        <h2>5. 같은 조건을 네 엔진에서</h2>
+        <p>월별 건수를 세는 쿼리. 포맷 문자만 바꾸면 된다.</p>
+        <pre><code>-- MySQL
+SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COUNT(*) FROM post GROUP BY ym;
+
+-- Oracle
+SELECT TO_CHAR(created_at, 'YYYY-MM') AS ym, COUNT(*) FROM post GROUP BY TO_CHAR(created_at, 'YYYY-MM');
+
+-- PostgreSQL
+SELECT TO_CHAR(created_at, 'YYYY-MM') AS ym, COUNT(*) FROM post GROUP BY 1;
+
+-- SQL Server
+SELECT CONVERT(char(7), created_at, 23) AS ym, COUNT(*) FROM post GROUP BY CONVERT(char(7), created_at, 23);</code></pre>
+        <p>2026-12-05 23:59:59, 2026-12-06 06:04:42, 2026-12-06 18:30:05 세 건이면 모두 <code>2026-12</code> 한 줄로 묶인다.</p>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>MySQL에서 <code>%m</code>은 월, <code>%i</code>는 분이다.</strong>
+            <code>%M</code>은 영문 월 이름이다. <code>DATE_FORMAT('2026-12-06 06:04:42', '%Y-%M-%d')</code>은
+            <code>2026-December-06</code>이 된다. 분에 <code>%m</code>을 쓰면 월이 찍힌다.
+          </li>
+          <li>
+            <strong>Oracle·PostgreSQL은 <code>MM</code>이 월, <code>MI</code>가 분이다.</strong>
+            소문자로 쓰면 다른 의미가 되거나 에러가 난다. <code>mm</code>은 분으로 읽히는 자리라 특히
+            조심한다.
+          </li>
+          <li>
+            <strong>컬럼을 함수로 감싸면 인덱스를 못 탄다.</strong>
+            <code>WHERE DATE_FORMAT(created_at, '%Y-%m-%d') = '2026-12-06'</code>은 모든 행을 변환한 뒤
+            비교한다. 아래처럼 범위로 자른다.
+          </li>
+        </ul>
+        <pre><code>-- 인덱스를 타는 조건
+WHERE created_at >= '2026-12-06 00:00:00'
+  AND created_at &lt;  '2026-12-07 00:00:00'</code></pre>
+        <p>
+          서버 시간대가 UTC면 한국 시간과 9시간 차이가 난다. 저장은 UTC로 하고, 화면에 보여줄 때만
+          포맷 함수로 바꾸는 편이 안전하다.
+        </p>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
+            <li><a href="/blog/js-date-format/">자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</a></li>
+            <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

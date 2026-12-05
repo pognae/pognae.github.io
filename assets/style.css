@@ -497,6 +497,43 @@ pre code {
   overflow-wrap: normal;
 }
 
+/* ── 코드 복사 버튼 (/assets/copy.js가 감싼 블록) ─────── */
+.code-wrap {
+  position: relative;
+  margin: 0 0 18px;
+}
+
+.code-wrap pre {
+  margin: 0;
+  padding-top: 30px;
+}
+
+.copy-btn {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  padding: 1px 8px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--code-line);
+  border-radius: 3px;
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 1.7;
+  cursor: pointer;
+}
+
+.copy-btn:hover,
+.copy-btn:focus {
+  color: var(--link);
+  border-color: var(--link);
+}
+
+.copy-btn.done {
+  color: var(--label-js);
+  border-color: var(--label-js);
+}
+
 /* ── 표 ──────────────────────────────────────────────── */
 .table-wrap {
   overflow-x: auto;
@@ -601,6 +638,10 @@ tbody tr:nth-child(even) td {
 
   .post-body h2 {
     font-size: 21px;
+  }
+
+  .code-wrap pre {
+    padding-top: 28px;
   }
 }
 

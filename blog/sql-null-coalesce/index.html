@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</title>
+    <meta
+      name="description"
+      content="COALESCE는 어느 DB에서나 되고 IFNULL은 MySQL, NVL은 Oracle, ISNULL은 SQL Server다. NULL이 산술 계산을 통째로 날리는 예와 DB별 결과 표, 잘려 나가는 ISNULL까지 실행 결과로 정리했다."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-null-coalesce/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이" />
+    <meta
+      property="og:description"
+      content="DB마다 다른 NULL 대체 함수와 값이 NULL일 때 계산이 사라지는 자리, ISNULL이 잘리는 이유."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-null-coalesce/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL NULL 기본값으로 바꾸기" />
+    <meta property="article:published_time" content="2026-12-06" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이",
+        "description": "DB별 NULL 대체 함수 차이와 NULL이 섞인 산술식, 집계 함수 결과까지 예제와 함께 정리.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-06",
+        "dateModified": "2026-12-06",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-null-coalesce/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL NULL 기본값으로 바꾸기",
+            "item": "https://monopoint.app/blog/sql-null-coalesce/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</h1>
+        <p class="lead">
+          NULL은 0도 빈 문자열도 아니다. 그냥 두면 계산 결과가 통째로 NULL이 된다. 함수 이름이
+          DB마다 달라서 그대로 복붙하면 안 되는 자리이기도 하다.
+        </p>
+        <p class="meta-line">2026-12-06 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. 한눈에 — DB별 함수</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">DB</th>
+                <th scope="col">두 인자</th>
+                <th scope="col">여러 인자</th>
+                <th scope="col">비고</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>MySQL / MariaDB</td>
+                <td><code>IFNULL(col, 0)</code></td>
+                <td><code>COALESCE(a, b, c)</code></td>
+                <td><code>ISNULL(col)</code>은 NULL 판정 함수(1/0)</td>
+              </tr>
+              <tr>
+                <td>Oracle</td>
+                <td><code>NVL(col, 0)</code></td>
+                <td><code>COALESCE(a, b, c)</code></td>
+                <td>빈 문자열 <code>''</code>을 NULL로 본다</td>
+              </tr>
+              <tr>
+                <td>SQL Server</td>
+                <td><code>ISNULL(col, 0)</code></td>
+                <td><code>COALESCE(a, b, c)</code></td>
+                <td>첫 인자 타입으로 결과가 잘린다</td>
+              </tr>
+              <tr>
+                <td>PostgreSQL</td>
+                <td><code>COALESCE(col, 0)</code></td>
+                <td><code>COALESCE(a, b, c)</code></td>
+                <td>IFNULL·NVL이 없다</td>
+              </tr>
+              <tr>
+                <td>SQLite</td>
+                <td><code>IFNULL(col, 0)</code></td>
+                <td><code>COALESCE(a, b, c)</code></td>
+                <td><code>IFNULL</code>은 두 인자만</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          두 값만 바꿀 때는 어느 것을 써도 결과가 같다. 세 개 이상을 앞에서부터 훑을 때는
+          <code>COALESCE</code>다. DB를 오가는 코드라면 <code>COALESCE</code>로 통일하는 편이 낫다.
+        </p>
+
+        <h2>2. 두 인자면 결과는 같다</h2>
+        <pre><code>-- MySQL
+SELECT IFNULL(phone, '없음') FROM member;
+
+-- Oracle
+SELECT NVL(phone, '없음') FROM member;
+
+-- SQL Server
+SELECT ISNULL(phone, '없음') FROM member;
+
+-- 어디서나 되는 표준 문법
+SELECT COALESCE(phone, '없음') FROM member;</code></pre>
+
+        <h2>3. NULL이 계산을 날리는 자리</h2>
+        <p>
+          합계·평균은 NULL을 빼고 계산하지만, NULL이 섞인 산술식은 결과 전체가 NULL이 된다. 포인트에
+          100을 더했는데 NULL이 나오는 표를 보자.
+        </p>
+
+        <pre><code>CREATE TABLE member (id INT, name VARCHAR(10), phone VARCHAR(20), point INT);
+INSERT INTO member VALUES
+  (1, 'kim',  '010-1111-2222', 100),
+  (2, 'lee',  NULL,            NULL),
+  (3, 'park', '',              0),
+  (4, 'choi', NULL,            500);
+
+SELECT id, point,
+       point + 100 AS plus100,
+       COALESCE(point, 0) + 100 AS safe_plus
+FROM member;</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">id</th>
+                <th scope="col">point</th>
+                <th scope="col">point + 100</th>
+                <th scope="col">COALESCE(point, 0) + 100</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>1</td>
+                <td>100</td>
+                <td>200</td>
+                <td>200</td>
+              </tr>
+              <tr>
+                <td>2</td>
+                <td>NULL</td>
+                <td><strong>NULL</strong></td>
+                <td>100</td>
+              </tr>
+              <tr>
+                <td>3</td>
+                <td>0</td>
+                <td>100</td>
+                <td>100</td>
+              </tr>
+              <tr>
+                <td>4</td>
+                <td>500</td>
+                <td>600</td>
+                <td>600</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          2번 행만 <code>point + 100</code>이 NULL이다. NULL은 "값이 없다"라서 여기에 숫자를 더해도
+          값이 생기지 않는다. 3번처럼 0인 행과는 다른 상태다. 이럴 때 기본값으로 바꿔 계산한다.
+        </p>
+
+        <h2>4. 여러 컬럼 중 처음 값 — COALESCE</h2>
+        <p>연락처를 휴대폰 → 집전화 → 안내 문구 순서로 하나만 쓰고 싶을 때 쓴다.</p>
+
+        <pre><code>SELECT COALESCE(phone, email, '연락처 없음') AS contact FROM member;
+
+SELECT COALESCE(NULL, NULL, 'third', 'fourth');   -- 'third'</code></pre>
+
+        <p>왼쪽부터 훑어 NULL이 아닌 첫 값을 돌려준다. 그 뒤 인자는 결과에 쓰이지 않는다.</p>
+
+        <h2>5. 집계에서 NULL은 빠진다</h2>
+
+        <pre><code>SELECT SUM(point) AS sum_point,
+       COUNT(point) AS count_col,
+       COUNT(*)     AS count_star
+FROM member;</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">SUM(point)</th>
+                <th scope="col">COUNT(point)</th>
+                <th scope="col">COUNT(*)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>600</td>
+                <td>3</td>
+                <td>4</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          <code>SUM</code>·<code>AVG</code>는 NULL을 빼고 더한다. <code>COUNT(컬럼)</code>은 NULL을
+          세지 않고, <code>COUNT(*)</code>는 행 수를 센다. 전체 건수를 셀 때는
+          <code>COUNT(*)</code>를 쓴다.
+        </p>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>Oracle은 <code>''</code>를 NULL로 본다.</strong> <code>NVL(phone, '없음')</code>이
+            빈 문자열에도 '없음'을 돌려준다. MySQL·SQL Server에서는 <code>''</code>가 그대로 나온다.
+            위 표 3번 행이 그 차이다. 두 DB를 같이 다루면 빈 문자열 처리부터 맞춘다.
+          </li>
+          <li>
+            <strong>SQL Server <code>ISNULL</code>은 결과가 잘린다.</strong> 반환 타입이 첫 인자를
+            따라가서 <code>ISNULL(CAST(NULL AS varchar(5)), 'ABCDEFG')</code>은
+            <code>'ABCDE'</code>가 된다. 대체값 길이가 다르면 <code>COALESCE</code>를 쓴다.
+          </li>
+          <li>
+            <strong>MySQL <code>ISNULL(col)</code>은 1/0 판정 함수다.</strong> SQL Server와 이름만
+            같다. MySQL에서 대체값을 넣으려면 <code>IFNULL</code>이다.
+          </li>
+          <li>
+            <strong><code>WHERE col = NULL</code>은 항상 0건이다.</strong> NULL은 어떤 값과도 같지
+            않다고 판정된다. <code>WHERE col IS NULL</code>로 찾는다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 정리</a></li>
+            <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+            <li><a href="/blog/camelcase-snakecase/">카멜케이스 ↔ 스네이크케이스 변환 — JS 정규식 3줄</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>
