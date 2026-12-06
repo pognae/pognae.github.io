@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</title>
+    <meta
+      name="description"
+      content="INNER JOIN은 양쪽에 있는 행만 남기고, LEFT JOIN은 왼쪽 행을 전부 남기고 없는 쪽은 NULL로 채운다. 주문 없는 고객을 찾는 쿼리와 WHERE 조건이 LEFT JOIN을 INNER JOIN으로 바꾸는 함정까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-inner-left-join/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정" />
+    <meta
+      property="og:description"
+      content="INNER JOIN은 겹치는 행만, LEFT JOIN은 왼쪽을 전부 남기고 없는 쪽은 NULL. 주문 없는 고객 찾기."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-inner-left-join/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL INNER JOIN vs LEFT JOIN" />
+    <meta property="article:published_time" content="2026-12-07" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정",
+        "description": "INNER JOIN과 LEFT JOIN의 차이, 주문 없는 고객 찾기, WHERE 조건이 LEFT JOIN을 INNER JOIN으로 바꾸는 함정.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-07",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-inner-left-join/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL INNER JOIN vs LEFT JOIN",
+            "item": "https://monopoint.app/blog/sql-inner-left-join/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</h1>
+        <p class="lead">
+          두 테이블을 합칠 때 제일 먼저 정하는 게 조인 종류다. INNER JOIN은 겹치는 행만,
+          LEFT JOIN은 왼쪽을 전부 남긴다.
+        </p>
+        <p class="meta-line">2026-12-07 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <p>아래 두 테이블로 확인한다.</p>
+
+        <pre><code>-- customers: id, name
+-- 1 kim / 2 lee / 3 park
+
+-- orders: id, customer_id, amount
+-- 101, 1, 30000 / 102, 1, 15000 / 103, 2, 5000</code></pre>
+
+        <h2>1. INNER JOIN — 양쪽에 있는 행만</h2>
+        <p>주문 기록이 있는 고객만 나온다. 주문이 없는 park은 안 보인다.</p>
+
+        <pre><code>SELECT c.name, o.amount
+FROM customers c
+INNER JOIN orders o ON o.customer_id = c.id;
+
+-- kim 30000 / kim 15000 / lee 5000 (park 없음)</code></pre>
+
+        <p>
+          <code>INNER</code>는 생략해도 된다. <code>JOIN</code>만 쓰면
+          <code>INNER JOIN</code>과 같은 뜻이다.
+        </p>
+
+        <h2>2. LEFT JOIN — 왼쪽은 전부, 없는 쪽은 NULL</h2>
+        <p>주문이 없는 park도 남고, amount 자리는 NULL이 된다.</p>
+
+        <pre><code>SELECT c.name, o.amount
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id;
+
+-- kim 30000 / kim 15000 / lee 5000 / park NULL</code></pre>
+
+        <p>“주문 없는 고객 찾기”는 이 NULL을 잡는다.</p>
+
+        <pre><code>SELECT c.name
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL;
+
+-- park</code></pre>
+
+        <h2>3. WHERE 함정 — LEFT JOIN이 INNER JOIN이 되는 경우</h2>
+        <p>
+          LEFT JOIN 뒤에 오른쪽 테이블 조건을 <code>WHERE</code>에 쓰면 NULL 행이 떨어져 나간다.
+          결과는 INNER JOIN과 같아진다.
+        </p>
+
+        <pre><code>-- 의도: 주문 없는 고객 포함 + 1만 원 이상 주문만
+SELECT c.name, o.amount
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.amount &gt;= 10000;
+-- park이 사라진다 (NULL과 비교하면 거짓)</code></pre>
+
+        <p>조건은 ON절에 쓴다. 그러면 park이 NULL로 남는다.</p>
+
+        <pre><code>SELECT c.name, o.amount
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id AND o.amount &gt;= 10000;
+
+-- kim 30000 / kim 15000 / park NULL (lee의 5000원 주문은 NULL)</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">조인</th>
+                <th scope="col">남는 행</th>
+                <th scope="col">없는 쪽</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>INNER JOIN</code></td>
+                <td>양쪽에 있는 행만</td>
+                <td>사라진다</td>
+              </tr>
+              <tr>
+                <td><code>LEFT JOIN</code></td>
+                <td>왼쪽 전부</td>
+                <td>NULL</td>
+              </tr>
+              <tr>
+                <td><code>RIGHT JOIN</code></td>
+                <td>오른쪽 전부</td>
+                <td>NULL</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>LEFT JOIN + WHERE 오른쪽 조건은 사실상 INNER JOIN이다.</strong> NULL과
+            비교하면 결과가 거짓이 되어 NULL 행이 떨어진다. 오른쪽 테이블 조건은 ON절에 쓴다.
+          </li>
+          <li>
+            <strong>COUNT(*)와 COUNT(o.id)는 다르다.</strong> <code>COUNT(*)</code>는 NULL
+            행도 세고, <code>COUNT(o.id)</code>는 주문이 있는 행만 센다. 주문 건수를 셀 때는
+            <code>COUNT(o.id)</code>를 쓴다.
+          </li>
+          <li>
+            <strong>ON 조건을 빼먹으면 모든 조합이 나온다.</strong> 조인 조건 없이
+            <code>FROM customers, orders</code>를 쓰면 3명 × 3건 = 9행이 된다. ON을 꼭 쓴다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+            <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

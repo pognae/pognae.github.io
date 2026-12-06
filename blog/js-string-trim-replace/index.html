@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</title>
+    <meta
+      name="description"
+      content="앞뒤 공백은 trim(), 안쪽 공백은 replaceAll()이나 정규식 /\s+/g로 지운다. 입력값 정리할 때 쓰는 세 가지 방법과 replaceAll()이 구형 브라우저에서 안 되는 경우까지 정리했다."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-string-trim-replace/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지" />
+    <meta
+      property="og:description"
+      content="앞뒤는 trim(), 안쪽은 replaceAll()과 정규식 /\s+/g. 입력값 공백 정리 3가지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-string-trim-replace/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS 문자열 공백 제거·치환" />
+    <meta property="article:published_time" content="2026-12-07" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS 문자열 공백 제거·치환 — trim·replaceAll" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지",
+        "description": "trim(), replaceAll(), 정규식 /\\s+/g로 문자열 앞뒤·안쪽 공백을 지우는 방법과 주의점.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-07",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-string-trim-replace/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS 문자열 공백 제거·치환",
+            "item": "https://monopoint.app/blog/js-string-trim-replace/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</h1>
+        <p class="lead">
+          입력값 앞뒤에 붙은 공백은 trim() 한 줄이면 된다. 문제는 안쪽 공백이다. replaceAll()과
+          정규식 중 상황에 맞는 것을 고른다.
+        </p>
+        <p class="meta-line">2026-12-07 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. trim() — 앞뒤 공백 제거</h2>
+        <p>가장 먼저 쓴다. 앞뒤 공백·탭·줄바꿈을 한 번에 지운다.</p>
+
+        <pre><code>const input = '  홍길동  ';
+
+input.trim();  // '홍길동'</code></pre>
+
+        <p>
+          문자열은 바뀌지 않고 새 문자열을 돌려준다. 결과를 변수에 받아야 한다.
+          <code>trimStart()</code>·<code>trimEnd()</code>는 한쪽만 지울 때 쓴다.
+        </p>
+
+        <pre><code>'  홍길동  '.trimStart();  // '홍길동  '
+'  홍길동  '.trimEnd();    // '  홍길동'</code></pre>
+
+        <h2>2. replaceAll() — 안쪽 문자 치환</h2>
+        <p>
+          하이픈·공백 같은 특정 문자를 전부 지울 때 쓴다. <code>replace()</code>는 첫 번째만
+          바꾼다.
+        </p>
+
+        <pre><code>'010-1234-5678'.replaceAll('-', '');  // '01012345678'
+'010-1234-5678'.replace('-', '');      // '0101234-5678' ← 첫 번째만</code></pre>
+
+        <p>
+          공백 제거도 같은 방식이다. 다만 <code>replaceAll()</code>은 문자열을 그대로 찾는다.
+          정규식을 넘기려면 뒤에 <code>/g</code>가 꼭 붙어야 한다.
+        </p>
+
+        <pre><code>'a b  c'.replaceAll(' ', '');  // 'abc'</code></pre>
+
+        <h2>3. 정규식 /\s+/g — 모든 공백 한 번에</h2>
+        <p>
+          <code>\s</code>는 공백·탭·줄바꿈을 모두 뜻한다. <code>+</code>는 연속된 공백을 하나로
+          묶는다.
+        </p>
+
+        <pre><code>const s = '이름:\t 홍길동\n';
+
+s.replace(/\s+/g, '');  // '이름:홍길동'
+s.replace(/\s+/g, ' '); // '이름: 홍길동 ' ← 하나로 합치기</code></pre>
+
+        <p>
+          공백을 없애는 게 아니라 하나로 합치고 싶을 때 두 번째 줄을 쓴다. 여러 칸 띄어쓰기를
+          정리할 때 쓴다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">상황</th>
+                <th scope="col">쓰는 방법</th>
+                <th scope="col">결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>앞뒤 공백</td>
+                <td><code>trim()</code></td>
+                <td>앞뒤만 제거</td>
+              </tr>
+              <tr>
+                <td>특정 문자 전부 지우기</td>
+                <td><code>replaceAll('-', '')</code></td>
+                <td>전부 제거</td>
+              </tr>
+              <tr>
+                <td>모든 공백 한 번에</td>
+                <td><code>replace(/\s+/g, '')</code></td>
+                <td>전부 제거</td>
+              </tr>
+              <tr>
+                <td>연속 공백 하나로</td>
+                <td><code>replace(/\s+/g, ' ')</code></td>
+                <td>한 칸으로 합침</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>trim()은 앞뒤만 지운다.</strong> <code>'a b'.trim()</code>은
+            <code>'a b'</code> 그대로다. 안쪽 공백은 건드리지 않는다. 안쪽까지 지우려면
+            <code>replaceAll()</code>이나 정규식을 쓴다.
+          </li>
+          <li>
+            <strong>replace()는 첫 번째만 바꾼다.</strong> 전부 바꾸려면
+            <code>replaceAll()</code>이나 <code>/g</code> 정규식을 쓴다.
+            <code>replaceAll()</code>에 정규식을 넘길 때 <code>/g</code>가 없으면
+            TypeError가 난다.
+          </li>
+          <li>
+            <strong>replaceAll()은 구형 브라우저에서 안 된다.</strong> IE와 오래된 사파리·크롬에는
+            없다. 그럴 때는 <code>replace(/-/g, '')</code>처럼 <code>/g</code> 정규식을 쓴다.
+            크롬 85, Node 15 이상에서는 된다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/camelcase-snakecase/">카멜케이스 ↔ 스네이크케이스 변환 — JS 정규식 3줄</a></li>
+            <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

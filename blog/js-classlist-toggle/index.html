@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS 요소 토글 — classList.toggle 한 줄로 열고 닫기</title>
+    <meta
+      name="description"
+      content="메뉴·아코디언·다크모드는 classList.toggle() 한 줄로 열고 닫는다. 두 번째 인자로 강제 지정하고, 반환값으로 지금 상태를 확인하는 방법과 className을 직접 다루면 생기는 실수까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-classlist-toggle/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS 요소 토글 — classList.toggle 한 줄로 열고 닫기" />
+    <meta
+      property="og:description"
+      content="classList.toggle() 한 줄로 메뉴·아코디언 열고 닫기. 강제 지정과 반환값 확인까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-classlist-toggle/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS 요소 토글 classList.toggle" />
+    <meta property="article:published_time" content="2026-12-07" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS 요소 토글 — classList.toggle 한 줄로 열고 닫기" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS 요소 토글 — classList.toggle 한 줄로 열고 닫기",
+        "description": "classList.toggle()로 메뉴·아코디언·다크모드를 열고 닫는 방법, 두 번째 인자 강제 지정과 반환값 확인.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-07",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-classlist-toggle/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS 요소 토글",
+            "item": "https://monopoint.app/blog/js-classlist-toggle/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS 요소 토글 — classList.toggle 한 줄로 열고 닫기</h1>
+        <p class="lead">
+          보이기·숨기기를 if문으로 쓰면 길어진다. toggle()은 있으면 빼고 없으면 넣는다. 한 줄이면
+          된다.
+        </p>
+        <p class="meta-line">2026-12-07 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. toggle() — 있으면 빼고 없으면 넣는다</h2>
+        <p>버튼을 누를 때마다 open 클래스가 붙었다 떨어졌다 한다.</p>
+
+        <pre><code>const btn = document.querySelector('#menuBtn');
+const menu = document.querySelector('#menu');
+
+btn.addEventListener('click', () =&gt; {
+  menu.classList.toggle('open');
+});</code></pre>
+
+        <p>
+          CSS에서 <code>.open</code>일 때만 보이게 해두면 메뉴가 열리고 닫힌다.
+        </p>
+
+        <pre><code>/* CSS */
+#menu { display: none; }
+#menu.open { display: block; }</code></pre>
+
+        <h2>2. 두 번째 인자 — 강제 지정</h2>
+        <p>
+          두 번째 인자로 열고 닫기를 정할 수 있다. 상태 변수와 맞출 때 쓴다.
+        </p>
+
+        <pre><code>menu.classList.toggle('open', true);   // 무조건 연다
+menu.classList.toggle('open', false);  // 무조건 닫는다</code></pre>
+
+        <p>예를 들어 다크모드 설정값이 있으면 true, 없으면 false를 넘긴다.</p>
+
+        <pre><code>const dark = localStorage.getItem('theme') === 'dark';
+document.body.classList.toggle('dark', dark);</code></pre>
+
+        <h2>3. 반환값 — 지금 상태를 돌려준다</h2>
+        <p>
+          <code>toggle()</code>은 토글한 “후”의 상태를 true·false로 돌려준다. 버튼 글자를 바꿀 때
+          이 값을 쓴다.
+        </p>
+
+        <pre><code>const isOpen = menu.classList.toggle('open');
+btn.textContent = isOpen ? '닫기' : '열기';</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">쓰는 법</th>
+                <th scope="col">동작</th>
+                <th scope="col">반환값</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>toggle('open')</code></td>
+                <td>없으면 넣고 있으면 뺀다</td>
+                <td>바뀐 뒤 상태</td>
+              </tr>
+              <tr>
+                <td><code>toggle('open', true)</code></td>
+                <td>무조건 넣는다</td>
+                <td>true</td>
+              </tr>
+              <tr>
+                <td><code>toggle('open', false)</code></td>
+                <td>무조건 뺀다</td>
+                <td>false</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>className에 문자열을 더하면 실수가 난다.</strong>
+            <code>el.className += ' open'</code>은 공백이 빠지면 open이 앞 클래스에 붙고, 두
+            번 누르면 open이 두 번 들어간다. <code>classList</code>를 쓴다.
+          </li>
+          <li>
+            <strong>toggle()은 클래스 하나씩만 된다.</strong>
+            <code>toggle('open active')</code>처럼 두 개를 한 번에 넘기면 안 된다. 두 번 나눠서
+            쓴다.
+          </li>
+          <li>
+            <strong>반환값은 토글 “후” 상태다.</strong> 누르기 전 상태가 아니라 바뀐 뒤 상태다.
+            열렸는지 확인할 때 헷갈리지 않는다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</a></li>
+            <li><a href="/blog/js-date-format/">자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>
