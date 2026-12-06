@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기</title>
+    <meta
+      name="description"
+      content="DB에는 Y/N, 1/2 같은 코드만 들어 있다. 화면에 '사용 중'·'접수'로 보여주려면 CASE WHEN으로 조회할 때 바꾼다. 기본 형태, 숫자 코드, 조건별 건수 세기와 정렬 응용까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-case-when-label/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기" />
+    <meta
+      property="og:description"
+      content="Y/N·1/2 코드를 CASE WHEN으로 한글 라벨로 바꿔 조회한다. 기본부터 집계·정렬 응용까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-case-when-label/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL CASE WHEN으로 코드값 한글 라벨로 바꾸기" />
+    <meta property="article:published_time" content="2026-12-07" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL CASE WHEN으로 코드값 한글 라벨로 바꾸기" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기",
+        "description": "Y/N·1/2 같은 코드값을 CASE WHEN으로 한글 라벨로 바꿔 조회하는 방법과 집계·정렬 응용.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-07",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-case-when-label/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL CASE WHEN으로 코드값 한글 라벨로 바꾸기",
+            "item": "https://monopoint.app/blog/sql-case-when-label/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기</h1>
+        <p class="lead">
+          DB에는 Y/N, 1/2 같은 코드만 들어 있다. 화면에 '사용 중'·'접수'로 보여주려면
+          CASE WHEN으로 조회할 때 바꾼다. 코드 테이블을 만들지 않고 바로 쓸 수 있다.
+        </p>
+        <p class="meta-line">2026-12-07 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. 기본 — Y/N을 한글로</h2>
+        <p>
+          조건에 맞는 첫 번째 THEN 값을 돌려준다. 어느 조건에도 안 맞으면 ELSE 값, ELSE가
+          없으면 NULL이 된다.
+        </p>
+
+        <pre><code>SELECT name,
+  CASE WHEN use_yn = 'Y' THEN '사용 중'
+       WHEN use_yn = 'N' THEN '미사용'
+       ELSE '알 수 없음'
+  END AS use_label
+FROM users;
+
+-- kim 사용 중 / lee 미사용 / park 알 수 없음 (NULL인 경우)</code></pre>
+
+        <p>
+          <code>ELSE '알 수 없음'</code>을 넣으면 NULL이나 예상 밖 코드도 빈칸이 아니라
+          읽을 수 있는 값으로 나온다.
+        </p>
+
+        <h2>2. 숫자 코드 — 1/2/3을 상태 이름으로</h2>
+        <p>값 하나만 비교할 때는 짧은 형태를 쓴다. <code>CASE status WHEN 1 THEN ...</code>처럼 쓴다.</p>
+
+        <pre><code>SELECT title,
+  CASE status
+    WHEN 1 THEN '접수'
+    WHEN 2 THEN '처리 중'
+    WHEN 3 THEN '완료'
+    ELSE '기타'
+  END AS status_label
+FROM tickets;
+
+-- 문의1 접수 / 문의2 처리 중 / 문의3 완료</code></pre>
+
+        <p>
+          짧은 형태는 값 비교만 된다. 범위나 여러 조건이 필요하면
+          <code>CASE WHEN status &gt;= 3 THEN ...</code>처럼 긴 형태를 쓴다.
+        </p>
+
+        <h2>3. 응용 — 조건별 건수 세기와 우선순위 정렬</h2>
+        <p>
+          CASE WHEN은 SELECT 안에서만 쓰는 게 아니다. 조건에 맞는 행만 세거나, 원하는 순서로
+          정렬할 때도 쓴다.
+        </p>
+
+        <pre><code>-- 상태별 건수 한 번에 세기
+SELECT
+  SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS 접수,
+  SUM(CASE WHEN status = 3 THEN 1 ELSE 0 END) AS 완료
+FROM tickets;
+-- 접수 5 / 완료 12</code></pre>
+
+        <pre><code>-- 접수 건을 먼저, 완료 건을 나중에
+SELECT title, status
+FROM tickets
+ORDER BY CASE WHEN status = 1 THEN 0
+              WHEN status = 2 THEN 1
+              ELSE 2
+         END;</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">코드</th>
+                <th scope="col">CASE WHEN</th>
+                <th scope="col">보이는 값</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>use_yn = 'Y'</code></td>
+                <td><code>WHEN 'Y' THEN '사용 중'</code></td>
+                <td>사용 중</td>
+              </tr>
+              <tr>
+                <td><code>use_yn = 'N'</code></td>
+                <td><code>WHEN 'N' THEN '미사용'</code></td>
+                <td>미사용</td>
+              </tr>
+              <tr>
+                <td><code>status = 1</code></td>
+                <td><code>WHEN 1 THEN '접수'</code></td>
+                <td>접수</td>
+              </tr>
+              <tr>
+                <td><code>status = 2</code></td>
+                <td><code>WHEN 2 THEN '처리 중'</code></td>
+                <td>처리 중</td>
+              </tr>
+              <tr>
+                <td>그 외 · NULL</td>
+                <td><code>ELSE '기타'</code></td>
+                <td>기타</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>ELSE를 빼면 해당 없는 값은 NULL이 된다.</strong> 화면에 빈칸이 보이면
+            CASE WHEN에 ELSE가 있는지 먼저 본다. '알 수 없음'·'기타' 같은 값을 넣어두면
+            빈칸이 안 생긴다.
+          </li>
+          <li>
+            <strong>THEN 뒤 값들의 타입을 맞춘다.</strong> 문자열과 숫자를 섞어 쓰면 DB가
+            타입을 맞추려다 오류가 나거나 의도치 않게 바뀐다. 라벨은 문자열끼리, 점수는
+            숫자끼리로 쓴다.
+          </li>
+          <li>
+            <strong>CASE WHEN을 WHERE에 쓰면 인덱스를 못 탈 수 있다.</strong> 자주 거는
+            조건은 코드값 그대로 비교하는 편이 낫다. 라벨로 바꾸는 일은 조회할 때(SELECT절)
+            하고, 조건은 원래 코드로 건다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
+            <li><a href="/blog/sql-inner-left-join/">SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

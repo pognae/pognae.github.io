@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</title>
+    <meta
+      name="description"
+      content="1000000을 1,000,000으로 보여주려면 toLocaleString() 한 줄이면 된다. 정규식으로 직접 찍는 법과, 콤마를 지우고 Number()로 다시 숫자로 바꾸는 법, Number('1,000')이 NaN이 되는 이유까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-number-comma/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식" />
+    <meta
+      property="og:description"
+      content="toLocaleString() 한 줄이면 1,000,000. 정규식으로 직접 찍는 법과 콤마 제거법."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-number-comma/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS 숫자 3자리마다 콤마 찍기·지우기" />
+    <meta property="article:published_time" content="2026-12-07" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식",
+        "description": "toLocaleString()으로 콤마 찍기, 정규식으로 직접 찍기, 콤마를 지우고 Number()로 바꾸는 법.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-07",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-number-comma/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS 숫자 3자리마다 콤마 찍기·지우기",
+            "item": "https://monopoint.app/blog/js-number-comma/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</h1>
+        <p class="lead">
+          1000000을 화면에 1,000,000으로 보여주려면 toLocaleString() 한 줄이면 된다. 다시
+          숫자로 바꿀 때는 콤마를 지우고 Number()로 바꾼다.
+        </p>
+        <p class="meta-line">2026-12-07 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. toLocaleString() — 콤마 찍기</h2>
+        <p>숫자에 바로 쓴다. 로케일을 <code>'ko-KR'</code>로 명시하면 어느 환경에서도 같은 결과가 나온다.</p>
+
+        <pre><code>(1000000).toLocaleString('ko-KR');  // '1,000,000'
+(1234.5).toLocaleString('ko-KR');   // '1,234.5'
+
+const price = 25000;
+price.toLocaleString('ko-KR');      // '25,000'</code></pre>
+
+        <p>
+          소수점 자릿수는 옵션으로 고정한다. <code>maximumFractionDigits: 2</code>면 소수
+          둘째 자리까지만 보여준다.
+        </p>
+
+        <pre><code>(1234.567).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+// '1,234.57'</code></pre>
+
+        <h2>2. 정규식 — 직접 콤마 찍기</h2>
+        <p>
+          <code>toLocaleString()</code>을 못 쓰는 자리에서는 정규식으로 찍는다. 뒤에서부터 3자리
+          묶음이 오는 자리마다 콤마를 넣는다.
+        </p>
+
+        <pre><code>function comma(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+comma(1000000);  // '1,000,000'
+comma(12345);    // '12,345'</code></pre>
+
+        <p>
+          <code>\B</code>는 단어 경계가 아닌 자리, <code>(?=...)</code>는 '뒤에 이런 게 오는
+          자리'라는 뜻이다. 정수에만 그대로 쓴다. 소수·음수는 따로 처리해야 한다.
+        </p>
+
+        <h2>3. 콤마 제거 — 다시 숫자로</h2>
+        <p>
+          화면에 보이는 '1,000,000'을 계산에 쓰려면 콤마를 지우고 <code>Number()</code>로
+          바꾼다. 콤마가 있는 채로 <code>Number()</code>를 쓰면 <code>NaN</code>이 된다.
+        </p>
+
+        <pre><code>Number('1,000,000');  // NaN ← 콤마 때문에 안 됨
+
+const s = '1,000,000';
+Number(s.replaceAll(',', ''));  // 1000000
+
+parseInt('1,000'.replaceAll(',', ''), 10);  // 1000</code></pre>
+
+        <p>
+          입력값이 비어 있으면 <code>Number('')</code>은 0이 된다. 빈 입력은 따로 확인하고
+          계산한다.
+        </p>
+
+        <pre><code>const raw = document.querySelector('#price').value;  // '25,000'
+const n = raw === '' ? 0 : Number(raw.replaceAll(',', ''));</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">상황</th>
+                <th scope="col">쓰는 방법</th>
+                <th scope="col">결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>콤마 찍기</td>
+                <td><code>(1000000).toLocaleString('ko-KR')</code></td>
+                <td><code>'1,000,000'</code></td>
+              </tr>
+              <tr>
+                <td>직접 찍기</td>
+                <td><code>replace(/\B(?=(\d{3})+(?!\d))/g, ',')</code></td>
+                <td><code>'1,000,000'</code></td>
+              </tr>
+              <tr>
+                <td>콤마 제거</td>
+                <td><code>'1,000,000'.replaceAll(',', '')</code></td>
+                <td><code>'1000000'</code></td>
+              </tr>
+              <tr>
+                <td>숫자로 바꾸기</td>
+                <td><code>Number(s.replaceAll(',', ''))</code></td>
+                <td><code>1000000</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>Number('1,000')은 NaN이다.</strong> 콤마가 있는 문자열은 숫자로 안
+            바뀐다. <code>replaceAll(',', '')</code>으로 콤마를 먼저 지운다.
+            <code>parseInt()</code>도 마찬가지라 '1,000'은 1이 된다.
+          </li>
+          <li>
+            <strong>toLocaleString()은 로케일에 따라 결과가 다르다.</strong>
+            <code>'ko-KR'</code>을 명시하지 않으면 실행 환경 설정에 따라 콤마 대신 다른
+            구분자가 나올 수 있다. 로케일과 소수 자릿수 옵션을 함께 적는다.
+          </li>
+          <li>
+            <strong>돈 계산은 부동소수점 오차에 주의한다.</strong>
+            <code>0.1 + 0.2</code>는 0.3이 아니라 0.30000000000000004다. 금액은 원
+            단위 정수로 다루고, 나누기가 필요하면 마지막에 한 번만 나눈다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
+            <li><a href="/blog/js-date-format/">자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

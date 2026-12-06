@@ -84,6 +84,31 @@
         <h2 id="recent" class="sr-only">최근 글</h2>
         <ul class="post-list">
           <li class="post-item">
+            <h2><a href="/blog/sql-like-escape/">SQL LIKE 검색에서 %·_ 들어간 데이터 찾기 — ESCAPE 방법</a></h2>
+            <span class="post-meta">2026-12-07 · <span class="label sql">SQL</span></span>
+            <p class="post-desc">
+              <code>LIKE '%100%%'</code>는 '100% 할인'만 찾지 못한다.
+              <code>ESCAPE '\'</code>로 <code>%</code>·<code>_</code>를 문자 그대로 찾는 법과
+              DB별 차이.
+            </p>
+          </li>
+          <li class="post-item">
+            <h2><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></h2>
+            <span class="post-meta">2026-12-07 · <span class="label js">JS</span></span>
+            <p class="post-desc">
+              <code>(1000000).toLocaleString('ko-KR')</code>이면 '1,000,000'. 정규식으로 직접
+              찍는 법과 <code>Number('1,000')</code>이 <code>NaN</code>이 되는 이유.
+            </p>
+          </li>
+          <li class="post-item">
+            <h2><a href="/blog/sql-case-when-label/">SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기</a></h2>
+            <span class="post-meta">2026-12-07 · <span class="label sql">SQL</span></span>
+            <p class="post-desc">
+              <code>CASE WHEN use_yn = 'Y' THEN '사용 중'</code>처럼 조회할 때 코드값을 한글
+              라벨로. 조건별 건수 세기와 우선순위 정렬 응용까지.
+            </p>
+          </li>
+          <li class="post-item">
             <h2><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></h2>
             <span class="post-meta">2026-12-06 · <span class="label js">JS</span></span>
             <p class="post-desc">
