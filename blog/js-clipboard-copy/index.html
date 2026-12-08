@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS 버튼 클릭 시 텍스트 클립보드에 복사하기 — navigator.clipboard</title>
+    <meta
+      name="description"
+      content="navigator.clipboard.writeText 한 줄이면 복사 끝. 단 HTTPS에서만 되고, 버튼 클릭 같은 사용자 동작 안에서만 된다. 안 될 때 구버전 대체 코드까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-clipboard-copy/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS 버튼 클릭 시 텍스트 클립보드에 복사하기 — navigator.clipboard" />
+    <meta
+      property="og:description"
+      content="navigator.clipboard.writeText 한 줄이면 복사 끝. HTTPS에서만 되고 사용자 동작 안에서만 된다. 안 될 때 대체 코드까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-clipboard-copy/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS 클립보드 복사 navigator.clipboard" />
+    <meta property="article:published_time" content="2026-12-09" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS 클립보드 복사 — navigator.clipboard" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS 버튼 클릭 시 텍스트 클립보드에 복사하기 — navigator.clipboard",
+        "description": "navigator.clipboard.writeText 한 줄이면 복사 끝. 단 HTTPS에서만 되고, 버튼 클릭 같은 사용자 동작 안에서만 된다. 안 될 때 구버전 대체 코드까지.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-09",
+        "dateModified": "2026-12-09",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-clipboard-copy/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS 클립보드 복사 — navigator.clipboard",
+            "item": "https://monopoint.app/blog/js-clipboard-copy/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS 버튼 클릭 시 텍스트 클립보드에 복사하기 — navigator.clipboard</h1>
+        <p class="lead">
+          공유 버튼을 눌렀는데 '복사됨'이 안 뜬다. navigator.clipboard.writeText는 한 줄이지만,
+          HTTPS가 아니거나 버튼 클릭 밖에서 부르면 조용히 실패한다.
+        </p>
+        <p class="meta-line">2026-12-09 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. 기본 — navigator.clipboard.writeText 한 줄</h2>
+        <p>
+          클립보드 복사는 <code>navigator.clipboard.writeText(텍스트)</code> 한 줄이다.
+          Promise를 반환하니 <code>await</code>로 기다리고, 성공하면 버튼 문구를
+          '복사됨'으로 바꿔 주는 게 끝이다. 복사가 안 됐는데도 '복사됨'이 뜨지 않게
+          <code>try/catch</code>는 꼭 붙인다.
+        </p>
+
+        <pre><code>&lt;button id="copyBtn"&gt;링크 복사&lt;/button&gt;
+
+&lt;script&gt;
+const btn = document.getElementById('copyBtn');
+btn.addEventListener('click', async () =&gt; {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    btn.textContent = '복사됨 ✓';
+    setTimeout(() =&gt; (btn.textContent = '링크 복사'), 1500);
+  } catch (err) {
+    btn.textContent = '복사 실패';
+    console.error(err);
+  }
+});
+&lt;/script&gt;</code></pre>
+
+        <p>
+          복사할 텍스트가 화면에 보이는 글자라면 <code>textContent</code>, 입력창에 있는
+          값이라면 <code>input.value</code>를 넘긴다. <code>innerHTML</code>을 넘기면
+          태그까지 그대로 복사되니 주의한다.
+        </p>
+
+        <h2>2. 안 될 때 — HTTPS와 사용자 동작, 두 가지 조건</h2>
+        <p>
+          <code>navigator.clipboard</code>는 보안 때문에 두 가지 조건이 있다.
+          <strong>HTTPS(또는 localhost)</strong>에서만 동작하고, 반드시
+          <strong>버튼 클릭 같은 사용자 동작 안에서</strong> 불러야 한다. 페이지가
+          열리자마자 자동으로 복사하는 건 안 된다. 조건이 안 맞으면
+          <code>navigator.clipboard</code> 자체가 <code>undefined</code>거나,
+          <code>writeText</code>가 에러를 낸다.
+        </p>
+
+        <pre><code>btn.addEventListener('click', async () =&gt; {
+  // http 페이지에서는 clipboard가 undefined라서 바로 실패한다
+  if (!navigator.clipboard) {
+    alert('HTTPS에서만 복사할 수 있어요');
+    return;
+  }
+  await navigator.clipboard.writeText('복사할 텍스트');
+});
+
+// ❌ 안 되는 예: 클릭 밖에서 부르면 브라우저가 막는다
+window.addEventListener('load', () =&gt; {
+  navigator.clipboard.writeText('자동 복사'); // 실패
+});</code></pre>
+
+        <p>
+          로컬에서 <code>file://</code>로 열어 테스트할 때도 안 될 수 있다. 그럴 때는
+          localhost 개발 서버로 띄워서 확인한다.
+        </p>
+
+        <h2>3. 구버전 대체 — textarea + execCommand</h2>
+        <p>
+          오래된 브라우저나 <code>clipboard</code> API를 못 쓰는 환경에서는 숨은
+          <code>textarea</code>를 만들어 복사하는 방법이 있다. 요즘 브라우저에서는
+          <code>execCommand('copy')</code>가 구식으로 취급되지만, 대체 수단으로는
+          여전히 동작한다.
+        </p>
+
+        <pre><code>async function copyText(text) {
+  if (navigator.clipboard) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  // 대체 방법: 임시 textarea를 만들어 선택하고 복사
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+}</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">방법</th>
+                <th scope="col">조건</th>
+                <th scope="col">언제 쓰나</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>clipboard.writeText</code></td>
+                <td>HTTPS + 클릭 안에서</td>
+                <td>요즘 브라우저 기본 방법</td>
+              </tr>
+              <tr>
+                <td><code>textarea + execCommand</code></td>
+                <td>조건 없음 (구식)</td>
+                <td>clipboard API가 없을 때 대체</td>
+              </tr>
+              <tr>
+                <td><code>clipboard.readText</code></td>
+                <td>HTTPS + 권한 허용 필요</td>
+                <td>붙여넣기(읽기)가 필요할 때</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong><code>await</code>를 빼면 실패를 모른다.</strong>
+            <code>writeText</code>는 Promise라서 기다리지 않으면 실패해도 조용히 지나간다.
+            <code>try/catch</code>와 함께 쓴다.
+          </li>
+          <li>
+            <strong>http 페이지에서는 아예 안 된다.</strong>
+            <code>navigator.clipboard</code>가 <code>undefined</code>다. 배포된 HTTPS에서
+            확인한다.
+          </li>
+          <li>
+            <strong>클릭 핸들러 안에서만 부른다.</strong> 타이머나 페이지 로드 시점에 부르면
+            브라우저가 막는다.
+          </li>
+          <li>
+            <strong>읽기(<code>readText</code>)는 권한이 따로 필요하다.</strong> 쓰기와 달리
+            브라우저가 사용자에게 허용을 묻는다. 읽기만 필요 없을 때는 쓰기만 쓴다.
+          </li>
+          <li>
+            <strong>복사 피드백을 꼭 보여준다.</strong> 클립보드는 눈에 안 보이니 '복사됨'
+            문구나 토스트가 없으면 사용자는 복사가 됐는지 모른다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-classlist-toggle/">JS 요소 토글 — classList.toggle 한 줄로 열고 닫기</a></li>
+            <li><a href="/blog/js-url-search-params/">JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

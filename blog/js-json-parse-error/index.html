@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS JSON.parse·JSON.stringify 에러 잡기 — Unexpected token 원인부터</title>
+    <meta
+      name="description"
+      content="Unexpected token은 JSON 문법이 틀렸다는 뜻이다. 작은따옴표, 마지막 쉼표, 주석, 따옴표 없는 키가 흔한 원인. stringify의 순환 참조·BigInt 에러까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-json-parse-error/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS JSON.parse·JSON.stringify 에러 잡기 — Unexpected token 원인부터" />
+    <meta
+      property="og:description"
+      content="Unexpected token은 JSON 문법이 틀렸다는 뜻. 작은따옴표, 마지막 쉼표, 주석이 흔한 원인. stringify 순환 참조·BigInt 에러까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-json-parse-error/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS JSON.parse Unexpected token 에러" />
+    <meta property="article:published_time" content="2026-12-09" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS JSON.parse·stringify 에러 잡기" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS JSON.parse·JSON.stringify 에러 잡기 — Unexpected token 원인부터",
+        "description": "Unexpected token은 JSON 문법이 틀렸다는 뜻이다. 작은따옴표, 마지막 쉼표, 주석, 따옴표 없는 키가 흔한 원인. stringify의 순환 참조·BigInt 에러까지.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-09",
+        "dateModified": "2026-12-09",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-json-parse-error/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS JSON.parse·stringify 에러 잡기",
+            "item": "https://monopoint.app/blog/js-json-parse-error/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS JSON.parse·JSON.stringify 에러 잡기 — Unexpected token 원인부터</h1>
+        <p class="lead">
+          JSON.parse를 했더니 Unexpected token이 뜬다. JSON은 자바스크립트 객체 리터럴과
+          달라서, 작은따옴표 하나, 쉼표 하나에도 바로 에러다.
+        </p>
+        <p class="meta-line">2026-12-09 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. Unexpected token — JSON 문법이 틀렸을 때</h2>
+        <p>
+          <code>Unexpected token</code>은 "여기 있는 글자는 JSON에 못 쓴다"는 뜻이다. 에러
+          메시지 뒤에 나오는 위치(position)를 보면 어디가 틀렸는지 알 수 있다. 흔한 원인
+          네 가지는 아래와 같다. 자바스크립트에서는 되는데 JSON에서는 안 되는 것들이다.
+        </p>
+
+        <pre><code>// ❌ 작은따옴표 — JSON 문자열은 큰따옴표만 된다
+JSON.parse("{'name': '홍길동'}");
+// ✅ 큰따옴표로 바꾸기
+JSON.parse('{"name": "홍길동"}');
+
+// ❌ 마지막 쉼표 — 마지막 항목 뒤 쉼표는 안 된다
+JSON.parse('{"a": 1, "b": 2,}');
+// ✅ 쉼표 빼기
+JSON.parse('{"a": 1, "b": 2}');
+
+// ❌ 따옴표 없는 키 — 키도 큰따옴표가 필요하다
+JSON.parse('{name: "홍길동"}');
+// ✅ 키에 큰따옴표
+JSON.parse('{"name": "홍길동"}');
+
+// ❌ 주석 — JSON에는 주석이 없다
+JSON.parse('{"a": 1 /* 메모 */}');
+// ✅ 주석 빼기
+JSON.parse('{"a": 1}');</code></pre>
+
+        <p>
+          그 밖에도 <code>undefined</code>, <code>NaN</code>, <code>Infinity</code>는
+          JSON에 쓸 수 없다. <code>JSON.parse('undefined')</code>도 에러다. 값이 없을 때는
+          <code>null</code>을 쓴다.
+        </p>
+
+        <h2>2. fetch 응답이 JSON이 아닐 때</h2>
+        <p>
+          서버에서 받은 걸 <code>res.json()</code>으로 바꿀 때 나는
+          <code>Unexpected token '&lt;'</code>은, 응답이 JSON이 아니라
+          <strong>HTML 에러 페이지</strong>라는 뜻이다. 404나 500이 나면 서버가 HTML을
+          돌려주고, 그 첫 글자 <code>&lt;</code>에서 parse가 터진다. 응답을 바로
+          <code>json()</code>으로 바꾸지 말고, 먼저 상태를 확인한다.
+        </p>
+
+        <pre><code>// ❌ 에러 페이지인데 json()으로 바꾸면 Unexpected token '&lt;'
+const res = await fetch('/api/user');
+const data = await res.json();
+
+// ✅ 먼저 res.ok를 확인하고, 아니면 text()로 본다
+const res = await fetch('/api/user');
+if (!res.ok) {
+  const text = await res.text();
+  console.error(res.status, text.slice(0, 200));
+  throw new Error('서버 오류: ' + res.status);
+}
+const data = await res.json();
+
+// ✅ 직접 파싱할 때는 try/catch로 감싼다
+async function safeJson(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    console.error('JSON이 아님:', text.slice(0, 200));
+    throw e;
+  }
+}</code></pre>
+
+        <h2>3. stringify 에러 — 순환 참조와 BigInt</h2>
+        <p>
+          <code>JSON.stringify</code>도 두 가지로 자주 터진다. 객체가 자기 자신을
+          가리키는 <strong>순환 참조</strong>면
+          <code>Converting circular structure to JSON</code> 에러가 나고,
+          <strong>BigInt</strong>가 들어 있으면
+          <code>Do not know how to serialize a BigInt</code> 에러가 난다.
+        </p>
+
+        <pre><code>// ❌ 순환 참조 — a가 b를, b가 a를 가리킨다
+const a = { name: 'a' };
+const b = { name: 'b', parent: a };
+a.child = b;
+JSON.stringify(a); // TypeError: Converting circular structure to JSON
+
+// ✅ replacer로 순환되는 키를 빼기
+JSON.stringify(a, (key, value) =&gt;
+  key === 'parent' ? undefined : value
+);
+
+// ❌ BigInt는 JSON으로 못 바꾼다
+JSON.stringify({ price: 100n });
+// TypeError: Do not know how to serialize a BigInt
+
+// ✅ BigInt를 문자열로 바꾸기
+JSON.stringify({ price: 100n }, (key, value) =&gt;
+  typeof value === 'bigint' ? value.toString() : value
+); // '{"price":"100"}'</code></pre>
+
+        <p>
+          반대로 <code>stringify</code>가 조용히 값을 빼먹는 경우도 있다.
+          <code>undefined</code>·함수·<code>Symbol</code>은 객체에서는 키째로 빠지고,
+          배열에서는 <code>null</code>로 바뀐다. 날짜(<code>Date</code>)는 문자열로
+          바뀌어 들어가니, 다시 읽을 때 <code>reviver</code>로 복원한다.
+        </p>
+
+        <pre><code>JSON.stringify({ a: undefined, b: () =&gt; 1 }); // '{}'
+JSON.stringify([undefined, () =&gt; 1]);           // '[null,null]'
+
+// 날짜 복원: parse의 두 번째 인자 reviver
+const text = JSON.stringify({ at: new Date() });
+const data = JSON.parse(text, (key, value) =&gt;
+  key === 'at' ? new Date(value) : value
+);</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">에러 메시지</th>
+                <th scope="col">원인</th>
+                <th scope="col">고치는 법</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Unexpected token '</code></td>
+                <td>작은따옴표 문자열</td>
+                <td>큰따옴표로 바꾸기</td>
+              </tr>
+              <tr>
+                <td><code>Unexpected token }</code></td>
+                <td>마지막 쉼표</td>
+                <td>마지막 항목 뒤 쉼표 빼기</td>
+              </tr>
+              <tr>
+                <td><code>Unexpected token &lt;</code></td>
+                <td>응답이 HTML 에러 페이지</td>
+                <td><code>res.ok</code> 확인 후 파싱</td>
+              </tr>
+              <tr>
+                <td><code>Converting circular structure</code></td>
+                <td>순환 참조</td>
+                <td><code>replacer</code>로 키 빼기</td>
+              </tr>
+              <tr>
+                <td><code>Do not know how to serialize a BigInt</code></td>
+                <td>BigInt 포함</td>
+                <td><code>replacer</code>로 문자열 변환</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>JSON.parse는 try/catch가 기본이다.</strong> 외부에서 오는 문자열은
+            언제든 틀릴 수 있다. 파싱 실패가 페이지 전체를 멈추게 두지 않는다.
+          </li>
+          <li>
+            <strong>JSON은 자바스크립트 객체 리터럴이 아니다.</strong> 작은따옴표·마지막
+            쉼표·주석·따옴표 없는 키는 전부 에러다. 손으로 JSON을 쓸 때는 이 네 가지를
+            먼저 의심한다.
+          </li>
+          <li>
+            <strong><code>Unexpected token &lt;</code>이면 서버 응답부터 본다.</strong>
+            파싱 코드가 아니라 서버가 HTML 에러 페이지를 돌려준 경우다.
+            <code>res.ok</code>와 상태 코드를 먼저 확인한다.
+          </li>
+          <li>
+            <strong>stringify는 값을 조용히 빼먹기도 한다.</strong>
+            <code>undefined</code>·함수·<code>Symbol</code>은 에러 없이 사라진다. 빠진
+            값이 있으면 stringify 전에 확인한다.
+          </li>
+          <li>
+            <strong>날짜는 문자열로 오간다.</strong> <code>Date</code>는 stringify에서
+            문자열이 되고, parse한 뒤에는 <code>reviver</code>로 다시 날짜로 바꾼다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-url-search-params/">JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에</a></li>
+            <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>
