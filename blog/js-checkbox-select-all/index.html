@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS 체크박스 전체 선택/해제 — indeterminate 중간 상태까지</title>
+    <meta
+      name="description"
+      content="전체 선택 체크박스 하나면 목록 체크박스를 한 번에 켜고 끌 수 있다. 전체 선택·개별 해제 동기화와, 일부만 선택됐을 때 반쯤 채워지는 indeterminate 상태까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-checkbox-select-all/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS 체크박스 전체 선택/해제 — indeterminate 중간 상태까지" />
+    <meta
+      property="og:description"
+      content="전체 선택 체크박스 하나로 목록을 한 번에 켜고 끄는 법. 개별 해제 동기화와 indeterminate 중간 상태까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-checkbox-select-all/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS 체크박스 전체 선택/해제" />
+    <meta property="article:published_time" content="2026-12-08" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS 체크박스 전체 선택/해제 — indeterminate" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS 체크박스 전체 선택/해제 — indeterminate 중간 상태까지",
+        "description": "전체 선택 체크박스로 목록을 한 번에 켜고 끄는 법, 개별 해제 동기화, indeterminate 중간 상태.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-08",
+        "dateModified": "2026-12-08",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-checkbox-select-all/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS 체크박스 전체 선택/해제",
+            "item": "https://monopoint.app/blog/js-checkbox-select-all/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS 체크박스 전체 선택/해제 — indeterminate 중간 상태까지</h1>
+        <p class="lead">
+          목록이 길면 체크박스를 하나씩 누르기 힘들다. 위에 '전체 선택' 체크박스 하나를 두고,
+          아래 체크박스들을 한 번에 켜고 끄는 방법이다.
+        </p>
+        <p class="meta-line">2026-12-08 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. 전체 선택 — change 이벤트로 한 번에 켜고 끄기</h2>
+        <p>
+          전체 선택 체크박스의 <code>change</code> 이벤트에서 아래 체크박스들의
+          <code>checked</code>를 한 번에 바꾼다. <code>querySelectorAll</code>로 목록을
+          모으고 <code>forEach</code>로 돌린다.
+        </p>
+
+        <pre><code>const selectAll = document.querySelector('#select-all');
+const items = document.querySelectorAll('.item-check');
+
+selectAll.addEventListener('change', () => {
+  items.forEach((item) => {
+    item.checked = selectAll.checked;
+  });
+});</code></pre>
+
+        <p>
+          <code>click</code>이 아니라 <code>change</code>를 쓴다. 키보드로 체크박스를 바꿀
+          때도 <code>change</code>는 일어나지만 <code>click</code>만으로는 놓칠 수 있다.
+        </p>
+
+        <h2>2. 개별 체크 — 하나라도 풀리면 전체 선택도 풀기</h2>
+        <p>
+          아래 체크박스를 직접 바꿀 때도 전체 선택 상태를 맞춰야 한다. 전부 켜져 있으면 전체
+          선택도 켜고, 하나라도 꺼져 있으면 전체 선택도 끈다.
+        </p>
+
+        <pre><code>items.forEach((item) => {
+  item.addEventListener('change', () => {
+    const allChecked = [...items].every((el) => el.checked);
+    selectAll.checked = allChecked;
+  });
+});</code></pre>
+
+        <p>
+          <code>querySelectorAll</code>이 돌려주는 NodeList에는 <code>every</code>가 없어
+          <code>[...items]</code>로 배열로 먼저 바꾼다. 목록이 동적으로 늘어나는 구조면
+          이벤트를 목록 부모에 한 번만 거는 이벤트 위임이 낫다.
+        </p>
+
+        <h2>3. indeterminate — 일부만 선택됐을 때 반쯤 채우기</h2>
+        <p>
+          일부만 선택된 상태는 체크도 해제와 달라 보인다. <code>indeterminate</code>를
+          <code>true</code>로 두면 체크박스가 반쯤 채워진 모양이 된다. 전부 선택되거나 전부
+          해제되면 다시 <code>false</code>로 돌린다.
+        </p>
+
+        <pre><code>function syncSelectAll() {
+  const checkedCount = [...items].filter((el) => el.checked).length;
+  selectAll.checked = checkedCount === items.length;
+  selectAll.indeterminate =
+    checkedCount > 0 && checkedCount < items.length;
+}
+
+items.forEach((item) => item.addEventListener('change', syncSelectAll));</code></pre>
+
+        <p>
+          <code>indeterminate</code>는 HTML 속성이 아니라 자바스크립트 프로퍼티라
+          <code>setAttribute</code>로는 안 되고 코드로만 켤 수 있다. 폼을 전송할 때는
+          <code>indeterminate</code>가 아니라 <code>checked</code> 값만 전송된다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">상태</th>
+                <th scope="col">checked</th>
+                <th scope="col">indeterminate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>전부 선택</td>
+                <td><code>true</code></td>
+                <td><code>false</code></td>
+              </tr>
+              <tr>
+                <td>일부 선택</td>
+                <td><code>false</code></td>
+                <td><code>true</code></td>
+              </tr>
+              <tr>
+                <td>전부 해제</td>
+                <td><code>false</code></td>
+                <td><code>false</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>전체 선택을 켤 때 indeterminate를 꺼야 한다.</strong> 사용자가 전체
+            선택을 직접 누르면 <code>indeterminate</code>가 자동으로 안 꺼진다.
+            <code>change</code> 안에서 <code>selectAll.indeterminate = false</code>를
+            함께 처리한다.
+          </li>
+          <li>
+            <strong>disabled인 항목은 전체 선택에서 빼야 한다.</strong> 선택할 수 없는
+            항목까지 <code>checked</code>를 바꾸면 안 된다. 대상을 고를 때
+            <code>.item-check:not(:disabled)</code>처럼 고른다.
+          </li>
+          <li>
+            <strong>체크박스 개수가 많으면 상태를 한 함수로 모은다.</strong> 전체 선택과
+            개별 체크가 각자 상태를 바꾸면 어긋나기 쉽다. 위의
+            <code>syncSelectAll()</code>처럼 한 곳에서만 상태를 계산한다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-classlist-toggle/">JS classList.toggle로 클래스 켜고 끄기 — 두 번째 인자로 강제 지정까지</a></li>
+            <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>

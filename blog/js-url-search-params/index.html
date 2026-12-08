@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에</title>
+    <meta
+      name="description"
+      content="location.search를 split으로 자르지 말고 URLSearchParams로 파싱한다. get·getAll·set·append·delete와, 바꾼 쿼리를 주소창에 반영하는 법까지."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/js-url-search-params/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에" />
+    <meta
+      property="og:description"
+      content="쿼리스트링은 split으로 자르지 말고 URLSearchParams로. 읽기·바꾸기·지우기와 주소창 반영법."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/js-url-search-params/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="JS URLSearchParams 쿼리스트링" />
+    <meta property="article:published_time" content="2026-12-08" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="JS URLSearchParams — 쿼리스트링 파싱·수정·삭제" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에",
+        "description": "URLSearchParams로 쿼리스트링 파싱·수정·삭제하기, 바꾼 쿼리를 주소창에 반영하는 법.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-08",
+        "dateModified": "2026-12-08",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/js-url-search-params/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "JS URLSearchParams — 쿼리스트링 파싱·수정·삭제",
+            "item": "https://monopoint.app/blog/js-url-search-params/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label js">JS</span></p>
+        <h1>JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에</h1>
+        <p class="lead">
+          <code>?page=2&amp;tab=all</code> 같은 쿼리스트링은 split으로 자르지 말고
+          URLSearchParams로 읽는다. 값 읽기·바꾸기·지우기가 한 줄씩이다.
+        </p>
+        <p class="meta-line">2026-12-08 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <h2>1. 파싱 — get·getAll·has</h2>
+        <p>
+          <code>location.search</code>를 그대로 넘기면 된다. <code>get</code>은 첫 번째
+          값 하나, <code>getAll</code>은 같은 키의 값을 전부 배열로 돌려준다. 없는 키는
+          <code>null</code>이 나온다.
+        </p>
+
+        <pre><code>// 주소: /blog/?page=2&tab=all&tag=js&tag=sql
+const params = new URLSearchParams(location.search);
+
+params.get('page');       // '2' (문자열이다)
+params.get('tab');        // 'all'
+params.get('missing');    // null
+params.getAll('tag');     // ['js', 'sql']
+params.has('page');       // true</code></pre>
+
+        <p>
+          값은 전부 문자열이다. 페이지 번호를 계산에 쓰려면
+          <code>Number(params.get('page'))</code>처럼 숫자로 바꾼다. 없는 키에
+          <code>Number(null)</code>은 0이 되니 기본값을 함께 정한다.
+        </p>
+
+        <pre><code>const page = Number(params.get('page') ?? '1');  // 없으면 1페이지</code></pre>
+
+        <h2>2. 수정 — set·append·delete</h2>
+        <p>
+          <code>set</code>은 키 값을 바꾸거나 없으면 추가한다. 같은 키가 여러 개 있어도 하나로
+          합쳐진다. <code>append</code>는 같은 키로 값을 하나 더 붙이고,
+          <code>delete</code>는 그 키를 전부 지운다.
+        </p>
+
+        <pre><code>const params = new URLSearchParams(location.search);
+
+params.set('page', '3');     // page=3으로 바꾸기 (없으면 추가)
+params.append('tag', 'css'); // tag=css 하나 더 붙이기
+params.delete('tab');        // tab 키 전부 지우기
+
+params.toString();  // 'page=3&tag=js&tag=sql&tag=css'</code></pre>
+
+        <p>
+          <code>toString()</code>은 인코딩까지 알아서 한다. 공백은 <code>+</code>로,
+          한글은 <code>%EC%...</code> 형태로 바뀐다. 직접 <code>encodeURIComponent</code>를
+          쓸 필요가 없다.
+        </p>
+
+        <h2>3. 주소창에 반영 — history.replaceState</h2>
+        <p>
+          바꾼 쿼리를 주소창에 보여주려면 <code>history.replaceState</code>로 주소를
+          갈아끼운다. 페이지를 다시 불러오지 않고 주소만 바뀐다. 뒤로가기 기록을 남기려면
+          <code>pushState</code>를 쓴다.
+        </p>
+
+        <pre><code>const url = new URL(location.href);
+url.searchParams.set('page', '3');
+history.replaceState(null, '', url);
+// 주소만 ?page=3으로 바뀌고 페이지는 그대로
+
+// 쿼리를 통째로 지울 때
+history.replaceState(null, '', location.pathname);</code></pre>
+
+        <p>
+          <code>new URL(location.href)</code>의 <code>searchParams</code>는
+          <code>URLSearchParams</code>라 같은 메서드를 그대로 쓴다. 주소를 바꿀 때
+          <code>location.href = ...</code>를 쓰면 페이지가 다시 불러와지니, 주소만 바꿀
+          때는 <code>replaceState</code>를 쓴다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">메서드</th>
+                <th scope="col">하는 일</th>
+                <th scope="col">결과</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>get('page')</code></td>
+                <td>첫 번째 값 읽기</td>
+                <td><code>'2'</code> 또는 <code>null</code></td>
+              </tr>
+              <tr>
+                <td><code>getAll('tag')</code></td>
+                <td>같은 키 값 전부 읽기</td>
+                <td><code>['js', 'sql']</code></td>
+              </tr>
+              <tr>
+                <td><code>set('page', '3')</code></td>
+                <td>값 바꾸기·없으면 추가</td>
+                <td>같은 키는 하나로 합쳐짐</td>
+              </tr>
+              <tr>
+                <td><code>append('tag', 'css')</code></td>
+                <td>같은 키로 값 하나 더</td>
+                <td><code>tag</code>가 3개가 됨</td>
+              </tr>
+              <tr>
+                <td><code>delete('tab')</code></td>
+                <td>그 키 전부 지우기</td>
+                <td><code>tab</code> 사라짐</td>
+              </tr>
+              <tr>
+                <td><code>toString()</code></td>
+                <td>쿼리 문자열로</td>
+                <td>인코딩된 <code>'page=3&amp;...'</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>값은 전부 문자열이다.</strong> <code>params.get('page') + 1</code>은
+            '21'이 된다. 숫자로 쓸 때는 <code>Number()</code>로 바꾸고, 없는 키는
+            <code>null</code>이라 기본값을 정한다.
+          </li>
+          <li>
+            <strong>set은 같은 키를 하나로 합친다.</strong> <code>tag=js&amp;tag=sql</code>에서
+            <code>set('tag', 'css')</code>를 하면 <code>tag=css</code> 하나만 남는다.
+            값을 추가하려면 <code>append</code>를 쓴다.
+          </li>
+          <li>
+            <strong>replaceState는 주소만 바꾸고, pushState는 기록을 남긴다.</strong>
+            필터를 바꿀 때 뒤로가기로 돌아오게 하려면 <code>pushState</code>, 조용히
+            주소만 고치려면 <code>replaceState</code>를 쓴다.
+          </li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
+            <li><a href="/blog/js-date-format/">자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>
