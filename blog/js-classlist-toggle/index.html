@@ -47,7 +47,7 @@
         "description": "classList.toggle()로 메뉴·아코디언·다크모드를 열고 닫는 방법, 두 번째 인자 강제 지정과 반환값 확인.",
         "inLanguage": "ko",
         "datePublished": "2026-12-06",
-        "dateModified": "2026-12-06",
+        "dateModified": "2026-12-10",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-classlist-toggle/"
@@ -98,6 +98,17 @@
       </header>
 
       <article class="post-body">
+<p>
+          메뉴 버튼을 눌렀을 때 메뉴가 열리고, 다시 누르면 닫히는 동작. 아코디언, 모달,
+          다크모드, 좋아요 버튼까지, 웹페이지에서 “눌렀다 안 눌렀다”를 표현하는 거의 모든
+          곳에 <code>classList.toggle()</code>이 들어간다.
+          <code>if</code> 문으로 클래스가 있는지 확인하고 붙였다 뗐다 하는 코드를 쓸 수도
+          있지만, <code>toggle()</code> 한 줄이면 그 분기 자체가 필요 없어진다. 이 글에서는
+          기본 사용법부터 두 번째 인자로 상태를 강제하는 법, 반환값으로 버튼 글자를 바꾸는
+          법, 실전에서 자주 쓰이는 아코디언·다크모드 패턴, 그리고
+          <code>transition</code>과 함께 쓸 때 빠지는 함정까지 정리한다.
+        </p>
+
         <h2>1. toggle() — 있으면 빼고 없으면 넣는다</h2>
         <p>버튼을 누를 때마다 open 클래스가 붙었다 떨어졌다 한다.</p>
 
@@ -116,6 +127,17 @@ btn.addEventListener('click', () =&gt; {
 #menu { display: none; }
 #menu.open { display: block; }</code></pre>
 
+        <p>
+          포인트는 자바스크립트가 “보인다/안 보인다”를 직접 정하지 않는다는 것이다.
+          자바스크립트는 클래스 하나만 붙였다 뗐다 하고, 보이는 모양은 CSS가 맡는다. 이렇게
+          역할을 나누면 나중에 열리는 방식을 바꾸고 싶을 때 CSS만 고치면 된다. 예를 들어
+          <code>display: block</code> 대신 옆에서 미끄러지듯 나오는 효과를 주고 싶으면 CSS에
+          <code>transform</code>을 추가하면 되고, 자바스크립트는 그대로 둔다. 반대로
+          자바스크립트에서 <code>style.display</code>를 직접 바꾸면, 나중에 디자인을 손댈
+          때마다 자바스크립트까지 뒤져야 해서 유지보수가 금방 어려워진다. 그래서 토글처럼
+          상태가 바뀌는 동작은 클래스 하나로 표현하는 게 실무의 기본 습관이다.
+        </p>
+
         <h2>2. 두 번째 인자 — 강제 지정</h2>
         <p>
           두 번째 인자로 열고 닫기를 정할 수 있다. 상태 변수와 맞출 때 쓴다.
@@ -128,6 +150,13 @@ menu.classList.toggle('open', false);  // 무조건 닫는다</code></pre>
 
         <pre><code>const dark = localStorage.getItem('theme') === 'dark';
 document.body.classList.toggle('dark', dark);</code></pre>
+
+        <p>
+          두 번째 인자가 있는 <code>toggle()</code>은 “지금 상태가 어떻든 이 값으로 맞춰라”는
+          뜻이다. 버튼 클릭처럼 “누를 때마다 반대로” 하고 싶을 때는 두 번째 인자를 쓰지
+          않고, 페이지가 열릴 때 저장된 설정대로 맞추거나, 다른 조건에 따라 강제로 열고
+          닫을 때는 두 번째 인자를 쓴다. 이 둘을 구분해두면 토글 로직이 꼬이지 않는다.
+        </p>
 
         <h2>3. 반환값 — 지금 상태를 돌려준다</h2>
         <p>
@@ -167,7 +196,172 @@ btn.textContent = isOpen ? '닫기' : '열기';</code></pre>
           </table>
         </div>
 
-        <h2>주의점</h2>
+        <p>
+          반환값을 변수에 받지 않고 버리는 경우도 많다. 메뉴를 열고 닫는 것만이 목적이면
+          반환값은 필요 없다. 하지만 버튼 글자, <code>aria-expanded</code> 속성, 아이콘
+          방향처럼 “지금 열렸는지”를 화면에 표시해야 할 때는 반환값이 제일 정확하다.
+          <code>classList.contains()</code>로 다시 확인하는 방법도 있지만,
+          <code>toggle()</code>이 돌려준 값을 그대로 쓰면 확인을 한 번 덜 해도 된다.
+        </p>
+
+        <h2>4. classList 4가지 — add·remove·toggle·contains, 언제 뭘 쓰나</h2>
+        <p>
+          <code>classList</code>에는 <code>toggle()</code> 말고도 자주 쓰는 메서드가 세 가지 더
+          있다. 역할을 구분해두면 어떤 상황에서 뭘 써야 할지 바로 정해진다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">메서드</th>
+                <th scope="col">하는 일</th>
+                <th scope="col">쓸 때</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>add('open')</code></td>
+                <td>클래스를 넣는다. 이미 있으면 아무 일도 안 한다</td>
+                <td>무조건 열 때, 처음에 상태를 맞출 때</td>
+              </tr>
+              <tr>
+                <td><code>remove('open')</code></td>
+                <td>클래스를 뺀다. 없어도 에러가 안 난다</td>
+                <td>무조건 닫을 때, 초기화할 때</td>
+              </tr>
+              <tr>
+                <td><code>toggle('open')</code></td>
+                <td>있으면 빼고 없으면 넣는다</td>
+                <td>버튼을 눌러 열고 닫을 때</td>
+              </tr>
+              <tr>
+                <td><code>contains('open')</code></td>
+                <td>클래스가 있는지 true·false로 알려준다</td>
+                <td>지금 상태를 확인할 때</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <code>add()</code>와 <code>remove()</code>는 이미 원하는 상태면 조용히 넘어간다. 그래서
+          같은 버튼을 두 번 눌러도 부작용이 없다. 반대로 <code>toggle()</code>은 누를 때마다
+          상태가 바뀌니, “누를 때마다 반대로”가 아니라 “이 조건이면 열어라”가 목적일 때는 두
+          번째 인자를 붙이거나 <code>add()</code>·<code>remove()</code>를 쓴다. 예를 들어 메뉴
+          바깥을 눌렀을 때 메뉴를 닫는 코드에는
+          <code>remove('open')</code>를 쓴다. 바깥을 여러 번 눌러도 메뉴는 닫힌 채로 있어야
+          하기 때문이다.
+        </p>
+
+        <pre><code>// 메뉴 바깥을 누르면 닫기 — toggle이 아니라 remove
+document.addEventListener('click', (e) =&gt; {
+  if (!menu.contains(e.target) &amp;&amp; !btn.contains(e.target)) {
+    menu.classList.remove('open');
+  }
+});</code></pre>
+
+        <h2>5. 실전 패턴 3가지 — 아코디언·다크모드·좋아요 버튼</h2>
+
+        <h3>아코디언: 하나만 열고 나머지는 닫기</h3>
+        <p>
+          자주 묻는 질문(FAQ)처럼 여러 항목 중 하나만 펼쳐지는 아코디언은
+          <code>toggle()</code>에 “다른 항목 닫기”를 한 줄 더하면 된다.
+        </p>
+
+        <pre><code>document.querySelectorAll('.faq-item').forEach((item) =&gt; {
+  const q = item.querySelector('.faq-q');
+  q.addEventListener('click', () =&gt; {
+    const wasOpen = item.classList.contains('open');
+    document.querySelectorAll('.faq-item.open').forEach((el) =&gt; {
+      el.classList.remove('open');
+    });
+    item.classList.toggle('open', !wasOpen);
+  });
+});</code></pre>
+
+        <p>
+          이미 열려 있던 항목을 다시 누르면 <code>wasOpen</code>이 true라서
+          <code>toggle('open', false)</code>가 되어 닫힌다. 다른 항목을 누르면 그 항목만
+          열린다. 여기서 <code>toggle('open', !wasOpen)</code> 대신
+          <code>add('open')</code>를 써도 되지만, 두 번째 인자를 쓰면 “닫혀 있던 것만 연다”는
+          의도가 코드에 그대로 남는다.
+        </p>
+
+        <h3>다크모드: 저장된 설정과 버튼을 맞추기</h3>
+        <p>
+          다크모드는 두 번째 인자의 대표적인 쓰임새다. 페이지가 열릴 때는 저장된 값을 그대로
+          적용하고, 버튼을 누를 때는 <code>toggle()</code>의 반환값을 저장한다.
+        </p>
+
+        <pre><code>const themeBtn = document.querySelector('#themeBtn');
+
+// 1. 페이지가 열릴 때: 저장된 값으로 맞추기
+const savedDark = localStorage.getItem('theme') === 'dark';
+document.body.classList.toggle('dark', savedDark);
+themeBtn.textContent = savedDark ? '☀️ 라이트 모드' : '🌙 다크 모드';
+
+// 2. 버튼을 누를 때: 토글하고 결과를 저장하기
+themeBtn.addEventListener('click', () =&gt; {
+  const isDark = document.body.classList.toggle('dark');
+  localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  themeBtn.textContent = isDark ? '☀️ 라이트 모드' : '🌙 다크 모드';
+});</code></pre>
+
+        <p>
+          저장만 하고 화면을 안 바꾸거나, 화면만 바꾸고 저장을 안 하면 새로고침했을 때 모드가
+          뒤집힌다. 토글·저장·버튼 글자 세 가지를 같은 곳에서 함께 처리하면 이런 어긋남이
+          생기지 않는다.
+        </p>
+
+        <h3>좋아요 버튼: 모양과 숫자를 함께 바꾸기</h3>
+        <p>좋아요 버튼은 클래스 하나로 하트 색과 숫자 두 가지를 함께 바꾼다.</p>
+
+        <pre><code>likeBtn.addEventListener('click', () =&gt; {
+  const liked = likeBtn.classList.toggle('liked');
+  count.textContent = Number(count.textContent) + (liked ? 1 : -1);
+  likeBtn.setAttribute('aria-pressed', liked);
+});</code></pre>
+
+        <p>
+          <code>aria-pressed</code>까지 함께 바꾸면 스크린리더 사용자도 지금 좋아요가 눌린
+          상태인지 알 수 있다. 눈에 보이는 변화와 보조 기술에 전해지는 상태가 어긋나지 않게,
+          같은 이벤트 안에서 같이 바꾸는 게 좋다.
+        </p>
+
+        <h2>6. transition과 함께 쓸 때 — display:none의 함정</h2>
+        <p>
+          메뉴가 부드럽게 펼쳐지게 하고 싶어서 CSS에 <code>transition</code>을 넣었는데,
+          <code>display: none</code>에서 <code>display: block</code>으로 바뀌는 순간에는
+          애니메이션이 안 먹힌다. <code>display</code>는 중간값이 없어서 서서히 변할 수 없기
+          때문이다. 이럴 때는 <code>display</code> 대신 <code>opacity</code>와
+          <code>visibility</code>, <code>max-height</code>를 쓴다.
+        </p>
+
+        <pre><code>#menu {
+  opacity: 0;
+  visibility: hidden;
+  max-height: 0;
+  overflow: hidden;
+  transition: opacity 0.2s, max-height 0.2s;
+}
+#menu.open {
+  opacity: 1;
+  visibility: visible;
+  max-height: 300px;
+}</code></pre>
+
+        <p>
+          <code>visibility: hidden</code>은 화면에서 안 보이게 하면서도
+          <code>transition</code>이 끝난 뒤에 적용되도록 시간을 맞출 수 있고,
+          <code>max-height</code>는 내용 높이에 맞게 여유 있게 잡으면 된다. 내용이 길어질 수
+          있는 아코디언이라면 <code>max-height</code> 대신
+          <code>grid-template-rows</code>를 쓰는 방법도 있다. 어떤 방법을 쓰든, 자바스크립트
+          코드는 그대로 <code>toggle('open')</code> 한 줄이다. 애니메이션 방식이 바뀌어도
+          토글 코드는 건드릴 필요가 없다는 게 클래스로 상태를 나누는 가장 큰 장점이다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
         <ul>
           <li>
             <strong>className에 문자열을 더하면 실수가 난다.</strong>
@@ -180,10 +374,63 @@ btn.textContent = isOpen ? '닫기' : '열기';</code></pre>
             쓴다.
           </li>
           <li>
-            <strong>반환값은 토글 “후” 상태다.</strong> 누르기 전 상태가 아니라 바뀐 뒤 상태다.
-            열렸는지 확인할 때 헷갈리지 않는다.
+            <strong>반환값은 토글 “후” 상태다.</strong> 반환값은 토글한 뒤의 상태다.
+            누르기 전 상태와 헷갈리지 않는다.
+          </li>
+          <li>
+            <strong>닫는 동작에 toggle()을 쓰지 않는다.</strong> 메뉴 바깥 클릭, ESC 키, 다른
+            항목 선택처럼 “닫아야 한다”가 정해진 상황에서는 <code>remove()</code>를 쓴다.
+            <code>toggle()</code>을 쓰면 이미 닫힌 메뉴가 다시 열려버린다.
+          </li>
+          <li>
+            <strong>클래스 이름과 CSS가 어긋나면 조용히 실패한다.</strong> 자바스크립트에서는
+            <code>'open'</code>, CSS에서는 <code>.opened</code>처럼 이름이 다르면 에러도 안 나고
+            그냥 안 열린다. 클래스 이름을 바꿀 때는 자바스크립트와 CSS를 같이 찾는다.
           </li>
         </ul>
+
+        <h2>자주 묻는 질문</h2>
+
+        <h3>toggle()과 add()·remove() 중 뭘 써야 하나요?</h3>
+        <p>
+          “누를 때마다 반대로”가 목적이면 <code>toggle()</code>, “이 조건이면 열고 닫는 게
+          정해져 있다”면 <code>add()</code>·<code>remove()</code>나 두 번째 인자가 있는
+          <code>toggle()</code>을 쓴다.
+        </p>
+
+        <h3>클래스를 여러 개 한 번에 토글하고 싶어요.</h3>
+        <p>
+          <code>toggle()</code>은 한 번에 하나만 된다.
+          <code>['open', 'active'].forEach(c =&gt; el.classList.toggle(c))</code>처럼 나눠서
+          부른다. 다만 두 클래스가 항상 함께 움직인다면 CSS에서 <code>.open</code> 하나만으로
+          두 가지 모양을 같이 바꾸는 쪽이 단순하다.
+        </p>
+
+        <h3>toggle()은 모든 브라우저에서 되나요?</h3>
+        <p>
+          두 번째 인자(강제 지정)를 뺀 기본 <code>toggle()</code>은 오래된 브라우저에서도 된다.
+          두 번째 인자는 IE에서는 안 되니, IE 지원이 필요하면 <code>if</code> 문으로
+          <code>add()</code>·<code>remove()</code>를 나눠 쓴다.
+        </p>
+
+        <h2>정리 — 체크리스트</h2>
+        <ul>
+          <li>열고 닫는 동작은 <code>toggle()</code> 한 줄, 모양은 CSS가 맡긴다.</li>
+          <li>저장된 값이나 조건에 맞출 때는 두 번째 인자를 쓴다.</li>
+          <li>
+            버튼 글자나 <code>aria-expanded</code>은 <code>toggle()</code>의 반환값으로 맞춘다.
+          </li>
+          <li>닫는 게 정해진 상황(바깥 클릭·ESC)에는 <code>remove()</code>를 쓴다.</li>
+          <li>
+            부드럽게 펼치려면 <code>display</code> 대신 <code>opacity</code>·
+            <code>visibility</code>·<code>max-height</code>를 쓴다.
+          </li>
+        </ul>
+
+        <p>
+          이 다섯 가지만 지키면 메뉴·아코디언·다크모드·좋아요 버튼의 토글 로직은 대부분
+          <code>toggle()</code> 한 줄로 끝난다.
+        </p>
 
         <div class="related">
           <h2>관련 글</h2>
