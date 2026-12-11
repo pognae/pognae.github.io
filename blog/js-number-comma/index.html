@@ -47,7 +47,7 @@
         "description": "toLocaleString()으로 콤마 찍기, 정규식으로 직접 찍기, 콤마를 지우고 Number()로 바꾸는 법.",
         "inLanguage": "ko",
         "datePublished": "2026-12-07",
-        "dateModified": "2026-12-07",
+        "dateModified": "2026-12-12",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-number-comma/"
@@ -94,7 +94,7 @@
           1000000을 화면에 1,000,000으로 보여주려면 toLocaleString() 한 줄이면 된다. 다시
           숫자로 바꿀 때는 콤마를 지우고 Number()로 바꾼다.
         </p>
-        <p class="meta-line">2026-12-07 · 까치머리</p>
+        <p class="meta-line">2026-12-07 · Updated 2026-12-12 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -205,6 +205,287 @@ const n = raw === '' ? 0 : Number(raw.replaceAll(',', ''));</code></pre>
             <code>0.1 + 0.2</code>는 0.3이 아니라 0.30000000000000004다. 금액은 원
             단위 정수로 다루고, 나누기가 필요하면 마지막에 한 번만 나눈다.
           </li>
+        </ul>
+
+        <h2>4. 방법 선택 가이드 — 상황에 맞는 방법 고르기</h2>
+        <p>
+          콤마 찍는 방법은 세 가지가 있다. <code>toLocaleString()</code>,
+          <code>Intl.NumberFormat</code>, 정규식이다. 결과는 같아 보여도 쓰는 자리가 다르다.
+        </p>
+        <p>
+          한두 번 화면에 보여주기만 하면 <code>toLocaleString()</code>이 제일 편하다. 숫자
+          뒤에 바로 붙이면 되고 따로 함수를 만들 필요도 없다. 가격 한 줄, 합계 한 줄 같은
+          자리다.
+        </p>
+        <p>
+          같은 형식을 여러 번 써야 하면 <code>Intl.NumberFormat</code>을 미리 만들어
+          재사용하는데, <code>toLocaleString()</code>은 호출할 때마다 내부에서 포맷터를 새로
+          만들고 <code>Intl.NumberFormat</code>은 한 번 만든 걸 계속 쓴다. 목록에 가격을
+          수십 개 뿌릴 때 차이가 난다. 옵션도 한곳에 모아둘 수 있어 형식이 들쭉날쭉해지지
+          않는다.
+        </p>
+
+        <pre><code>const krw = new Intl.NumberFormat('ko-KR', {
+  style: 'currency',
+  currency: 'KRW',
+});
+krw.format(25000); // '₩25,000'
+
+const fixed2 = new Intl.NumberFormat('ko-KR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+fixed2.format(1234.5); // '1,234.50'</code></pre>
+
+        <p>
+          통화 기호나 단위를 붙여야 할 때도 <code>Intl.NumberFormat</code>이다.
+          <code>style: 'currency'</code>에 <code>currency: 'KRW'</code>를 주면
+          <code>₩25,000</code>이 된다. <code>₩</code>를 직접 붙이는 것보다 낫다. 로케일이
+          바뀌면 통화 표시도 알아서 바뀌기 때문이다.
+        </p>
+        <p>
+          정규식은 <code>toLocaleString()</code>을 못 쓰는 자리에서 쓴다. 예전 브라우저를
+          지원해야 하거나, 포맷 규칙을 직접 통제해야 할 때다. 다만 소수·음수는 따로 처리해야
+          한다. 이건 6절에서 다룬다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">상황</th>
+                <th scope="col">쓰는 방법</th>
+                <th scope="col">이유</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>가격 한두 번 표시</td>
+                <td><code>toLocaleString('ko-KR')</code></td>
+                <td>짧고 바로 쓸 수 있다</td>
+              </tr>
+              <tr>
+                <td>목록에 같은 형식 반복</td>
+                <td><code>Intl.NumberFormat</code> 재사용</td>
+                <td>한 번 만들어 계속 쓴다</td>
+              </tr>
+              <tr>
+                <td>통화·단위 표시</td>
+                <td><code>Intl.NumberFormat</code> 옵션</td>
+                <td>기호까지 알아서 붙는다</td>
+              </tr>
+              <tr>
+                <td>직접 규칙을 통제해야 할 때</td>
+                <td>정규식</td>
+                <td>환경에 안 끌려다닌다</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>5. 실전 패턴 3가지</h2>
+        <h3>패턴 1. 금액 입력창 — 타이핑하면서 콤마 찍기</h3>
+        <p>
+          금액 입력창에서 숫자를 칠 때마다 콤마를 찍어주면 읽기가 훨씬 편해진다. 숫자가 아닌
+          건 지우고 남은 숫자에 콤마를 찍어 다시 넣는다.
+        </p>
+
+        <pre><code>const input = document.querySelector('#price');
+
+function formatInput(value) {
+  const digits = value.replace(/[^\d]/g, '');
+  if (digits === '') return '';
+  return Number(digits).toLocaleString('ko-KR');
+}
+
+input.addEventListener('input', () => {
+  input.value = formatInput(input.value);
+});</code></pre>
+
+        <p>
+          여기서 놓치기 쉬운 게 커서 위치다. 값을 통째로 갈아끼우면 커서가 맨 뒤로 뛰어서
+          중간 숫자를 고치려던 사용자는 엉뚱한 자리에서 타이핑하게 되는데, 콤마가 붙기 전 커서
+          앞에 숫자가 몇 개였는지 세고 포맷한 값에서 같은 개수의 숫자가 나오는 자리로 커서를
+          옮기면 된다.
+        </p>
+
+        <pre><code>function caretAfter(oldValue, oldCaret, newValue) {
+  const digitsBefore = oldValue.slice(0, oldCaret).replace(/[^\d]/g, '').length;
+  let seen = 0;
+  for (let i = 0; i < newValue.length; i++) {
+    if (/\d/.test(newValue[i])) seen++;
+    if (seen === digitsBefore) return i + 1;
+  }
+  return newValue.length;
+}
+
+input.addEventListener('input', () => {
+  const caret = input.selectionStart;
+  const old = input.value;
+  input.value = formatInput(old);
+  const pos = caretAfter(old, caret, input.value);
+  input.setSelectionRange(pos, pos);
+});</code></pre>
+
+        <h3>패턴 2. 장바구니 합계 — 콤마 제거하고 더하기</h3>
+        <p>
+          화면에 보이는 가격은 콤마가 찍힌 문자열이다. 합계를 낼 때는 콤마를 지우고 숫자로
+          바꾼 뒤 더하고 결과를 다시 포맷한다. 변환을 한곳에 모아두면 실수가 줄어든다.
+        </p>
+
+        <pre><code>function toNum(s) {
+  return s === '' ? 0 : Number(s.replaceAll(',', ''));
+}
+
+const prices = ['25,000', '1,200', '300'];
+const total = prices.map(toNum).reduce((a, b) => a + b, 0);
+total.toLocaleString('ko-KR'); // '26,500'</code></pre>
+
+        <p>
+          빈 문자열은 <code>Number('')</code>이 0이 되긴 하지만 의도를 드러내려면
+          <code>toNum</code>처럼 빈 값을 먼저 확인하는 편이 낫다. 나중에 빈 입력이 0인지
+          미입력인지 구분해야 할 때 고칠 곳이 한곳이면 된다.
+        </p>
+
+        <h3>패턴 3. 소수 둘째 자리까지 고정된 금액</h3>
+        <p>
+          환율이나 단가처럼 소수를 보여줘야 할 때는 자릿수를 고정한다.
+          <code>minimumFractionDigits</code>와 <code>maximumFractionDigits</code>를 같이
+          주면 <code>1234.5</code>도 <code>1,234.50</code>으로 나온다.
+        </p>
+
+        <pre><code>(1234.5).toLocaleString('ko-KR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+}); // '1,234.50'</code></pre>
+
+        <p>
+          <code>maximumFractionDigits</code>만 주면 반올림이 일어난다.
+          <code>1234.567</code>은 <code>1,234.57</code>이 된다. 소수 셋째 자리에서 반올림하는
+          것이지 자릿수를 자르는 게 아니다. 내림으로 잘라야 하면
+          <code>Math.floor(n * 100) / 100</code>으로 먼저 자른 뒤 포맷한다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <h3>정규식은 소수 뒷자리를 망가뜨린다</h3>
+        <p>
+          2절의 정규식은 정수에 그대로 쓰라고 했다. 소수가 있으면 얘기가 달라진다.
+          <code>1234.5678</code>에 그대로 적용하면 <code>1,234.5,678</code>이 나온다. 소수점
+          뒤에도 세 자리 묶음이 보이기 때문이다.
+        </p>
+
+        <pre><code>'1234.5678'.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+// '1,234.5,678' ← 소수점 뒤에 콤마가 찍혔다</code></pre>
+
+        <p>
+          정수와 소수 부분을 나눠서 정수 부분에만 정규식을 쓰고 다시 붙인다. 음수면 부호를
+          떼었다가 붙인다.
+        </p>
+
+        <pre><code>function comma(n) {
+  const [int, frac] = String(n).split('.');
+  const sign = int.startsWith('-') ? '-' : '';
+  const digits = int.replace('-', '');
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return sign + grouped + (frac !== undefined ? '.' + frac : '');
+}
+
+comma(1234567.89); // '1,234,567.89'
+comma(-1234567);   // '-1,234,567'
+comma(1000);       // '1,000'</code></pre>
+
+        <p>
+          <code>toLocaleString()</code>은 소수·음수를 알아서 처리하니, 정규식을 쓸 때만 이
+          함수가 필요하다.
+        </p>
+
+        <h3>로케일마다 구분자가 다르다</h3>
+        <p>
+          <code>toLocaleString()</code>에 로케일을 안 주면 실행 환경 설정에 따라 결과가
+          달라지는데, 독일 로케일에서는 천 단위 구분자가 점이고 한국 사용자에게 보여줄
+          거면 <code>'ko-KR'</code>을 명시한다.
+        </p>
+
+        <pre><code>(1000000).toLocaleString('de-DE'); // '1.000.000'
+(1000000).toLocaleString('en-US'); // '1,000,000'
+(1000000).toLocaleString('ko-KR'); // '1,000,000'</code></pre>
+
+        <p>
+          서버에서 문자열을 만들어 내려주지 않는 한, 브라우저마다 다르게 나올 수 있다는 걸
+          염두에 둔다.
+        </p>
+
+        <h3>아주 큰 수는 정밀도를 잃는다</h3>
+        <p>
+          <code>toLocaleString()</code>은 큰 수도 콤마를 찍어주지만 숫자 자체의 정밀도
+          한계는 못 넘는다. <code>123456789012345678</code>은 자바스크립트 숫자로 정확히
+          표현이 안 돼서 <code>123,456,789,012,345,680</code>이 된다. 16자리 넘는 정수는
+          <code>BigInt</code>를 쓰거나 문자열로 다뤄야 한다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>콤마 있는 채로 <code>Number()</code>를 쓴다.</strong>
+            <code>Number('1,000')</code>은 <code>NaN</code>이다.
+            <code>replaceAll(',', '')</code>으로 콤마를 먼저 지운다.
+            <code>parseInt('1,000', 10)</code>도 콤마 앞에서 끊겨서 1이 된다.
+          </li>
+          <li>
+            <strong><code>replace(',', '')</code>로 콤마를 지운다.</strong>
+            <code>replace</code>는 첫 콤마 하나만 지운다.
+            <code>'1,000,000'.replace(',', '')</code>은 <code>'1000,000'</code>이 돼서
+            <code>Number()</code> 결과가 <code>NaN</code>이다.
+            <code>replaceAll(',', '')</code>이나 <code>/,/g</code> 정규식을 쓴다.
+          </li>
+          <li>
+            <strong>소수에 정규식을 그대로 쓴다.</strong>
+            <code>1234.5678</code>이 <code>1,234.5,678</code>이 된다. 정수·소수 부분을 나눠서
+            처리하거나 <code>toLocaleString()</code>을 쓴다.
+          </li>
+          <li>
+            <strong>입력창 포맷 후 커서를 안 챙긴다.</strong> 값을 갈아끼우면 커서가 맨 뒤로
+            뛴다. 커서 앞 숫자 개수를 세서 위치를 복원한다.
+          </li>
+          <li>
+            <strong><code>toLocaleString()</code>을 옵션 없이 쓴다.</strong> 로케일을 안
+            주면 환경 따라 결과가 달라지고 소수 자릿수를 안 정하면
+            <code>1,234.5</code>와 <code>1,234.50</code>이 섞여 나온다. 로케일과 자릿수를
+            함께 적는다.
+          </li>
+        </ol>
+
+        <h2>FAQ</h2>
+        <p>
+          <strong><code>toLocaleString()</code>과 <code>Intl.NumberFormat</code> 중 뭐가
+          낫나요?</strong><br />
+          한두 번이면 <code>toLocaleString()</code>, 목록처럼 반복이면
+          <code>Intl.NumberFormat</code>을 만들어 재사용한다.
+          <code>toLocaleString()</code>도 내부적으로 <code>Intl.NumberFormat</code>을 쓴다.
+        </p>
+        <p>
+          <strong>음수·소수도 되나요?</strong><br />
+          <code>toLocaleString()</code>은 된다. 정규식은 정수 부분만 처리하니 소수·음수는
+          6절의 <code>comma</code> 함수처럼 나눠서 처리한다.
+        </p>
+        <p>
+          <strong>콤마 찍힌 값을 서버에 그대로 보내도 되나요?</strong><br />
+          안 된다. 서버는 보통 숫자나 콤마 없는 문자열을 기대한다. 보내기 전에 콤마를 지우고
+          숫자로 바꿔서 보낸다.
+        </p>
+        <p>
+          <strong>아주 큰 숫자도 콤마가 찍히나요?</strong><br />
+          찍히지만 <code>Number</code>의 정밀도 한계를 넘으면 끝자리가 달라진다. 16자리를
+          넘는 정수는 <code>BigInt</code>나 문자열로 다룬다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>로케일 <code>'ko-KR'</code>과 소수 자릿수 옵션을 명시했는가</li>
+          <li>계산 전에 <code>replaceAll(',', '')</code>으로 콤마를 지우고 <code>Number()</code>로 바꿨는가</li>
+          <li>소수·음수·빈 입력이 들어올 때를 처리했는가</li>
+          <li>금액 입력창에서 포맷 후 커서 위치를 복원했는가</li>
+          <li>새 코드는 직접 실행해서 결과를 확인했는가</li>
         </ul>
 
         <div class="related">
