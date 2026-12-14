@@ -47,7 +47,7 @@
         "description": "전체 선택 체크박스로 목록을 한 번에 켜고 끄는 법, 개별 해제 동기화, indeterminate 중간 상태.",
         "inLanguage": "ko",
         "datePublished": "2026-12-08",
-        "dateModified": "2026-12-08",
+        "dateModified": "2026-12-15",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-checkbox-select-all/"
@@ -94,7 +94,7 @@
           목록이 길면 체크박스를 하나씩 누르기 힘들다. 위에 '전체 선택' 체크박스 하나를 두고,
           아래 체크박스들을 한 번에 켜고 끄는 방법이다.
         </p>
-        <p class="meta-line">2026-12-08 · 까치머리</p>
+        <p class="meta-line">2026-12-08 · Updated 2026-12-15 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -207,6 +207,258 @@ items.forEach((item) => item.addEventListener('change', syncSelectAll));</code><
             개별 체크가 각자 상태를 바꾸면 어긋나기 쉽다. 위의
             <code>syncSelectAll()</code>처럼 한 곳에서만 상태를 계산한다.
           </li>
+        </ul>
+
+        <h2>4. 방법 선택 가이드 — 목록이 어떻게 바뀌는지부터 본다</h2>
+        <p>
+          전체 선택 코드는 짧지만, 목록이 고정돼 있는지 계속 바뀌는지에 따라 짜는 방식이
+          달라진다. 처음 화면에 있는 체크박스만 다룬다면 위처럼 처음에 한 번 모아 두고
+          <code>forEach</code>로 이벤트를 거는 방식이 가장 읽기 쉽다. 코드가 짧고, 어떤
+          체크박스가 대상인지 한눈에 보인다. 상품 목록처럼 서버에서 받은 항목을 한 번
+          그려 놓고 끝나는 화면이면 이 방식이면 충분하다.
+        </p>
+        <p>
+          항목이 추가되거나 삭제되는 화면에서는 이야기가 다르다.
+          <code>querySelectorAll</code>이 돌려주는 NodeList는 그 순간 화면에 있던 요소만
+          담은 정적 목록이라, 나중에 추가된 체크박스는 들어 있지 않다. 새 항목에는
+          <code>change</code> 이벤트도 걸려 있지 않아서, 눌러도 전체 선택 상태가 따라오지
+          않는다. 이런 화면에서는 체크박스마다 이벤트를 거는 대신 목록을 감싸는 부모
+          요소에 이벤트를 한 번만 걸고, 이벤트가 올라올 때 지금 화면에 있는 체크박스를
+          다시 조회하는 이벤트 위임 방식이 맞다. 항목이 몇 개로 늘든 이벤트는 하나만
+          유지된다.
+        </p>
+        <p>
+          전체 선택이 화면에 여러 개 있는 경우도 흔하다. 카테고리마다 전체 선택이 따로
+          있는 설정 화면이 그렇다. 이때는 전체 선택과 항목들을 같은
+          <code>fieldset</code>이나 <code>section</code>으로 묶고, 그 묶음 안에서만
+          조회하도록 범위를 좁힌다. 문서 전체에서 <code>.item-check</code>를 찾으면 다른
+          그룹의 체크박스까지 같이 켜지는 사고가 난다. 그룹마다 같은 동기화 함수를
+          재사용하되, 함수가 받을 범위를 인자로 넘기는 구조가 안전하다.
+        </p>
+        <p>
+          선택한 값을 서버로 보내는 폼이라면 체크박스의 <code>name</code>과
+          <code>value</code> 설계도 함께 봐야 한다. 같은 <code>name</code>을 가진
+          체크박스 중 켜진 것만 전송되므로, 전체 선택 체크박스 자체에는
+          <code>name</code>을 주지 않는 편이 낫다. 전체 선택까지 전송되면 서버 쪽에서
+          실제 항목 값과 섞여 구분이 어려워진다. 반대로 자바스크립트로 선택 값을 모아
+          보내는 화면이라면 <code>name</code>보다 <code>value</code>에 항목 아이디를
+          넣어 두는 쪽이 편하다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+        <h3>패턴 1. 장바구니 — 선택 개수와 합계 같이 갱신하기</h3>
+        <p>
+          장바구니에서는 전체 선택 상태만 맞추는 것으로 끝나지 않는다. 선택한 개수,
+          합계 금액, 삭제 버튼 활성화까지 한 번에 갱신해야 한다. 이때도 계산은 한
+          함수에 모은다. 체크박스가 바뀔 때마다 선택된 항목만 모아 개수를 세고,
+          <code>data-price</code>에 넣어 둔 가격을 더한다. 전체 선택 체크박스도 같은
+          함수 안에서 함께 맞추면 상태가 어긋날 곳이 줄어든다.
+        </p>
+
+        <pre><code>function updateCart() {
+  const items = [...document.querySelectorAll('.item-check:not(:disabled)')];
+  const selected = items.filter((el) =&gt; el.checked);
+  const total = selected.reduce(
+    (sum, el) =&gt; sum + Number(el.dataset.price),
+    0,
+  );
+
+  document.querySelector('#selected-count').textContent = selected.length;
+  document.querySelector('#total-price').textContent =
+    total.toLocaleString('ko-KR');
+  document.querySelector('#delete-selected').disabled =
+    selected.length === 0;
+
+  const selectAll = document.querySelector('#select-all');
+  selectAll.checked =
+    items.length &gt; 0 &amp;&amp; selected.length === items.length;
+  selectAll.indeterminate =
+    selected.length &gt; 0 &amp;&amp; selected.length &lt; items.length;
+}</code></pre>
+
+        <p>
+          삭제 버튼을 선택이 없을 때 비활성화해 두면, 아무것도 고르지 않고 삭제 버튼을
+          눌러 빈 요청이 나가는 일을 막을 수 있다. 합계 계산에 쓰는 가격은 화면에 보이는
+          <code>data-price</code> 같은 숫자 원본에서 읽어야 한다. 쉼표가
+          들어간 표시 문자열을 다시 숫자로 바꾸는 코드는 쉼표 처리에서 실수하기 쉽다.
+        </p>
+
+        <h3>패턴 2. 약관 동의 — 필수 항목만으로 버튼 열기</h3>
+        <p>
+          회원가입 약관에서는 전체 동의와 가입 버튼 활성화 조건이 서로 다르다. 전체
+          동의는 필수와 선택 항목을 한 번에 켜지만, 가입 버튼은 필수 항목이 전부
+          켜졌을 때만 열려야 한다. 선택 항목을 끈 상태에서도 가입은 가능해야 하기
+          때문이다. 그래서 전체 동의 상태와 버튼 활성화 조건을 따로 계산한다.
+        </p>
+
+        <pre><code>function updateTerms() {
+  const required = [...document.querySelectorAll('.term-required')];
+  const optional = [...document.querySelectorAll('.term-optional')];
+  const all = [...required, ...optional];
+  const checkedCount = all.filter((el) =&gt; el.checked).length;
+
+  const agreeAll = document.querySelector('#agree-all');
+  agreeAll.checked = checkedCount === all.length;
+  agreeAll.indeterminate =
+    checkedCount &gt; 0 &amp;&amp; checkedCount &lt; all.length;
+
+  document.querySelector('#submit').disabled =
+    !required.every((el) =&gt; el.checked);
+}</code></pre>
+
+        <p>
+          전체 동의를 눌렀다가 선택 항목 하나를 끄면 전체 동의는 중간 상태로 돌아가고,
+          가입 버튼은 그대로 열린 상태를 유지한다. 두 조건을 한 변수로 묶어 버리면 이
+          동작을 만들 수 없다. 필수 항목이 하나라도 꺼지면 버튼이 닫히는 것도 같은
+          함수에서 처리하므로, 어느 체크박스를 눌러도 결과가 일관된다.
+        </p>
+
+        <h3>패턴 3. 동적 목록 — 이벤트 위임으로 추가된 항목까지 잡기</h3>
+        <p>
+          항목이 추가되는 목록에서는 부모 요소에 <code>change</code> 이벤트를 한 번만
+          걸고, 이벤트가 발생한 요소가 항목 체크박스인지 확인한 뒤 동기화한다. 동기화
+          함수 안에서는 체크박스를 매번 다시 조회하므로, 방금 추가된 항목도 자연스럽게
+          계산에 들어간다.
+        </p>
+
+        <pre><code>const list = document.querySelector('#item-list');
+
+list.addEventListener('change', (event) =&gt; {
+  if (!event.target.matches('.item-check')) return;
+  syncSelectAll();
+});
+
+function addItem(label) {
+  const li = document.createElement('li');
+  const labelEl = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.className = 'item-check';
+  labelEl.append(input, ' ' + label);
+  li.append(labelEl);
+  list.append(li);
+  syncSelectAll();
+}</code></pre>
+
+        <p>
+          항목을 추가한 직후에는 <code>change</code> 이벤트가 일어나지 않으므로
+          <code>syncSelectAll()</code>을 직접 불러야 한다. 전부 선택된 상태에서 새
+          항목이 꺼진 상태로 추가되면 전체 선택은 중간 상태로 내려가야 하는데, 직접
+          호출하지 않으면 전부 선택된 모양이 그대로 남는다. 항목을 삭제할 때도 마찬가지
+          로 삭제 뒤에 동기화를 한 번 불러야 한다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <h3>빈 목록에서는 전체 선택이 켜진 것으로 계산된다</h3>
+        <p>
+          위의 <code>syncSelectAll()</code>은 선택된 개수가 전체 개수와 같으면 전체
+          선택을 켠다. 그런데 목록이 비어 있으면 선택된 개수도 0이고 전체 개수도 0이라
+          두 값이 같아져, 항목이 하나도 없는데 전체 선택만 켜진 모양이 된다. 검색
+          결과가 없거나 장바구니가 비었을 때 실제로 마주치는 장면이다. 패턴 1처럼
+          <code>items.length &gt; 0</code> 조건을 함께 넣어 빈 목록에서는 꺼진 상태로
+          두는 편이 자연스럽다. 전체 선택 체크박스 자체를 비활성화해 두는 방법도 있다.
+        </p>
+        <h3>코드로 checked를 바꿔도 change 이벤트는 일어나지 않는다</h3>
+        <p>
+          사용자가 체크박스를 누르면 <code>change</code> 이벤트가 일어나지만, 코드로
+          <code>item.checked = true</code>라고 대입하면 이벤트는 일어나지 않는다.
+          전체 선택 핸들러가 항목들을 한 번에 바꾸는 코드가 동작하는 이유도 여기에
+          있다. 항목마다 이벤트가 다시 일어나지 않으니 무한 반복이 생기지 않는다.
+          반대로, 다른 코드가 항목 상태를 바꾼 뒤 전체 선택 모양까지 따라오길 기대하면
+          실망하게 된다. 상태를 코드로 바꾼 곳에서는 동기화 함수를 직접 불러야 한다.
+          꼭 이벤트가 필요한 구조라면 <code>dispatchEvent</code>로 직접 발생시킬 수도
+          있지만, 대부분은 동기화 함수 직접 호출로 충분하다.
+        </p>
+        <h3>disabled 항목을 분모에 넣을지 먼저 정한다</h3>
+        <p>
+          비활성화된 항목이 섞여 있으면 전체 선택 판정 기준이 흔들린다. 선택할 수 없는
+          항목까지 전체 개수에 넣으면, 사용자가 선택 가능한 항목을 전부 켜도 전체
+          선택은 영원히 중간 상태에 머문다. 반대로 비활성화 항목이 이미 켜진 상태로
+          고정돼 있다면 그 항목을 빼고 계산하는 쪽이 사용자의 기대와 맞는다. 어느 쪽이
+          맞는지는 화면마다 다르지만, 전체 선택으로 켜고 끄는 대상과 판정에 쓰는 대상
+          은 반드시 같아야 한다. 대상을 고르는 선택자를 한곳에 모아 두면 두 계산이
+          어긋나는 일을 막을 수 있다.
+        </p>
+        <h3>indeterminate와 checked가 동시에 true일 수 있다</h3>
+        <p>
+          <code>indeterminate</code>는 <code>checked</code>와 별개의 프로퍼티라 두 값이
+          동시에 <code>true</code>가 될 수 있다. 화면에는 중간 상태 모양이 우선해서
+          보이지만, 폼 전송이나 코드에서 읽는 값은 <code>checked</code> 쪽이다. 그래서
+          동기화 함수에서는 두 값을 항상 함께 정해야 한다. 한쪽만 바꾸는 코드가 다른
+          곳에 있으면 화면 모양과 실제 값이 어긋난 상태가 조용히 남는다. 위 표의 세
+          가지 조합만 나오도록 유지하는 것이 핵심이다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>click 이벤트로 처리하기.</strong> 마우스 클릭만 생각하면 키보드로
+            스페이스바를 눌러 바꾸는 경우와 라벨을 눌러 바꾸는 경우를 놓칠 수 있다.
+            체크박스 상태 변화는 <code>change</code> 이벤트로 받는 것이 기본이다.
+          </li>
+          <li>
+            <strong>NodeList에 every를 바로 쓰기.</strong>
+            <code>querySelectorAll</code>의 결과에는 <code>forEach</code>는 있어도
+            <code>every</code>와 <code>filter</code>는 없다. <code>[...items]</code>로
+            배열로 바꾼 뒤에 쓴다.
+          </li>
+          <li>
+            <strong>setAttribute로 indeterminate 켜기.</strong>
+            <code>indeterminate</code>는 HTML 속성이 없어서 속성으로는 켤 수 없다.
+            <code>selectAll.indeterminate = true</code>처럼 프로퍼티에 직접 대입한다.
+          </li>
+          <li>
+            <strong>처음 모은 목록을 계속 재사용하기.</strong> 항목이 추가되는 화면에서
+            처음에 모은 NodeList를 그대로 쓰면 새 항목이 전체 선택과 동기화에서 빠진다.
+            동적 목록에서는 동기화할 때마다 다시 조회한다.
+          </li>
+          <li>
+            <strong>전체 선택을 누른 뒤 indeterminate를 안 끄기.</strong> 중간 상태에서
+            전체 선택을 누르면 항목은 전부 켜지는데 전체 선택 모양은 중간 상태로 남을
+            수 있다. 전체 선택 핸들러 안에서 <code>indeterminate</code>를
+            <code>false</code>로 돌려놓는다.
+          </li>
+        </ol>
+
+        <h2>FAQ</h2>
+        <h3>전체 선택 체크박스 값도 서버로 전송되나요?</h3>
+        <p>
+          <code>name</code> 속성이 있고 켜진 상태라면 전송된다. 항목 값과 섞이지 않게
+          하려면 전체 선택 체크박스에는 <code>name</code>을 주지 않거나, 항목과 다른
+          이름을 준다. <code>indeterminate</code> 상태 자체는 전송되지 않는다.
+        </p>
+        <h3>중간 상태인 전체 선택을 누르면 어떻게 되나요?</h3>
+        <p>
+          브라우저는 클릭에 따라 <code>checked</code> 값을 바꾸고, 핸들러가 그 값을
+          항목들에 그대로 적용한다. 중간 상태에서 눌렀을 때 전부 켜지는 동작을 기대하는
+          사용자가 많으므로, 핸들러에서 <code>indeterminate</code>를 끄고 항목을 전부
+          켜는 흐름이 되는지 직접 눌러 확인하는 편이 좋다.
+        </p>
+        <h3>선택한 항목의 값만 모으려면 어떻게 하나요?</h3>
+        <p>
+          켜진 항목만 걸러 내고 <code>value</code>를 꺼내면 된다.
+          <code>[...items].filter((el) =&gt; el.checked).map((el) =&gt; el.value)</code>
+          처럼 한 줄로 모을 수 있다. 삭제나 일괄 처리 요청을 보낼 때 이 배열을 그대로
+          실어 보내면 된다.
+        </p>
+        <h3>라벨을 눌러도 동기화가 되나요?</h3>
+        <p>
+          라벨과 체크박스가 <code>for</code> 속성이나 감싸는 구조로 연결돼 있으면,
+          라벨을 눌러도 체크박스 상태가 바뀌고 <code>change</code> 이벤트가 일어난다.
+          그래서 동기화 코드는 따로 손댈 필요가 없다. 클릭 영역이 넓어져 사용성도
+          좋아진다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>전체 선택과 개별 항목 모두 <code>change</code> 이벤트로 처리했는가</li>
+          <li>일부만 선택됐을 때 <code>indeterminate</code> 중간 상태가 보이는가</li>
+          <li>전부 선택·전부 해제 때 <code>indeterminate</code>가 꺼지는가</li>
+          <li>빈 목록에서 전체 선택이 켜진 모양으로 남지 않는가</li>
+          <li>비활성화 항목을 켜고 끄는 대상과 판정 대상이 같은가</li>
+          <li>항목이 추가·삭제된 뒤 동기화 함수를 직접 불렀는가</li>
+          <li>코드로 상태를 바꾼 뒤 전체 선택 모양을 다시 맞췄는가</li>
+          <li>전체 선택 체크박스의 값이 항목 값과 섞여 전송되지 않는가</li>
         </ul>
 
         <div class="related">
