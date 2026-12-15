@@ -47,7 +47,7 @@
         "description": "replace 정규식으로 camelCase와 snake_case를 오가는 함수와 약어 처리, SQL 대소문자 변환 방법.",
         "inLanguage": "ko",
         "datePublished": "2026-12-05",
-        "dateModified": "2026-12-05",
+        "dateModified": "2026-12-16",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/camelcase-snakecase/"
@@ -96,7 +96,7 @@
           API 응답은 <code>snake_case</code>, 화면 코드는 <code>camelCase</code>. 매번 손으로 고치지
           말고 함수 하나를 두고 쓴다. 라이브러리 없이 <code>replace</code> 정규식만으로 된다.
         </p>
-        <p class="meta-line">2026-12-05 · 까치머리</p>
+        <p class="meta-line">2026-12-05 · Updated 2026-12-16 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -204,6 +204,153 @@ SELECT REGEXP_REPLACE('userName', '([a-z0-9])([A-Z])', '$1_$2');</code></pre>
           </table>
         </div>
 
+        <h2>방법 선택 가이드</h2>
+        <p>
+          변환이 필요한 지점은 대개 경계다. 서버와 화면이 만나는 자리, DB와 코드가 만나는 자리에서
+          이름 규칙이 갈린다. 어디서 어느 방향으로 바꿀지 먼저 정하면 함수는 두 개면 충분하다.
+        </p>
+        <p>
+          API 응답이 <code>snake_case</code>로 오고 화면 코드가 <code>camelCase</code>를 쓴다면,
+          응답을 받는 즉시 <code>toCamel</code> 쪽으로 맞추는 게 낫다. 컴포넌트마다
+          <code>user_name</code>과 <code>userName</code>이 섞이면 검색도 안 되고, 오타가 나도
+          <code>undefined</code>로 조용히 지나간다. 반대로 서버로 보낼 때는 요청을 만드는 한 곳에서
+          <code>toSnake</code>로 되돌린다. 변환 지점을 입구와 출구 두 곳으로 몰아두면, 중간 코드는
+          한 가지 규칙만 알면 된다.
+        </p>
+        <p>
+          이름 하나만 바꾸는 경우와 객체 키 전체를 바꾸는 경우도 나눠 생각한다. 변수명 하나,
+          쿼리 파라미터 하나는 문자열 함수로 충분하다. 행 데이터처럼 키가 여럿이면 객체 단위
+          변환을 쓴다. 다만 키 전체를 기계적으로 바꾸는 방식은 편한 대신, 서버가 필드를 하나
+          추가하면 화면 코드에 조용히 새 키가 생긴다. 중요한 화면이라면 필요한 필드만 골라
+          옮기는 쪽이 안전하고, 목록 화면처럼 필드가 많은 곳에서는 일괄 변환이 손이 덜 간다.
+        </p>
+        <p>
+          라이브러리를 끌어올지 직접 쓸지도 판단이 필요하다. lodash의 <code>camelCase</code>와
+          <code>snakeCase</code>는 약어와 숫자 경계 처리가 더 촘촘하지만, 이름 변환 하나 때문에
+          의존성을 늘리는 건 과할 때가 많다. 이 글의 정규식 두 개로 대부분의 실무 케이스가
+          해결되고, 약어 규칙이 팀마다 다르면 오히려 직접 쓴 함수가 규칙을 드러내서 좋다.
+          반대로 변환 대상이 사용자 입력처럼 형식을 보장할 수 없는 문자열이면, 검증된 라이브러리
+          쪽이 사고가 적다.
+        </p>
+
+        <h2>실전 패턴</h2>
+        <p>
+          중첩 객체까지 한 번에 바꾸려면 재귀를 쓴다. 배열은 원소마다 다시 돌리고, 객체는 키를
+          바꾼 뒤 값도 같은 함수에 넣는다. 숫자나 문자열 같은 원시값은 그대로 돌려준다.
+        </p>
+
+        <pre><code>const keysToCamelDeep = (value) =&gt; {
+  if (Array.isArray(value)) return value.map(keysToCamelDeep);
+  if (value &amp;&amp; typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) =&gt; [toCamel(k), keysToCamelDeep(v)])
+    );
+  }
+  return value;
+};
+
+keysToCamelDeep({
+  user_id: 1,
+  profile: { display_name: 'kim', image_url: 'a.png' },
+  tags_list: [{ tag_name: 'js' }],
+});
+// { userId: 1,
+//   profile: { displayName: 'kim', imageUrl: 'a.png' },
+//   tagsList: [{ tagName: 'js' }] }</code></pre>
+
+        <p>
+          목록 응답은 배열이라 같은 함수를 그대로 쓰면 된다. 행마다 따로 부를 필요가 없다.
+        </p>
+
+        <pre><code>const rows = [
+  { user_id: 1, user_name: 'kim' },
+  { user_id: 2, user_name: 'lee' },
+];
+rows.map((r) =&gt; keysToCamelDeep(r));
+// [{ userId: 1, userName: 'kim' }, { userId: 2, userName: 'lee' }]</code></pre>
+
+        <p>
+          다른 표기법도 같은 재료로 만든다. PascalCase는 첫 글자만 올리면 되고, 케밥케이스와
+          상수 케이스는 snake_case 결과를 한 번 더 가공하면 된다. CSS 클래스명이나 URL 슬러그는
+          케밥케이스, 환경변수나 상수는 대문자 스네이크를 쓰는 경우가 많다.
+        </p>
+
+        <pre><code>const toPascal = (s) =&gt; {
+  const c = toCamel(s);
+  return c.charAt(0).toUpperCase() + c.slice(1);
+};
+toPascal('user_profile'); // 'UserProfile'
+
+const toKebab = (s) =&gt; toSnake(s).replace(/_/g, '-');
+toKebab('userProfileURL'); // 'user-profile-url'
+
+const toConstant = (s) =&gt; toSnake(s).toUpperCase();
+toConstant('maxRetryCount'); // 'MAX_RETRY_COUNT'</code></pre>
+
+        <h2>함정 심화</h2>
+        <p>
+          양끝 구분자가 첫 번째 함정이다. 맨 앞에 구분자가 있으면 그 뒤 글자가 대문자가 되어
+          PascalCase처럼 나온다. 맨 뒤 구분자는 뒤에 올 글자가 없어서 그대로 남는다.
+        </p>
+
+        <pre><code>toCamel('_user_name');     // 'UserName'
+toCamel('user_name_');     // 'userName_'
+toCamel('__user__name__'); // 'UserName__'</code></pre>
+
+        <p>
+          서버 데이터에 이런 값이 섞여 있으면 변환 전에 양끝을 정리한다.
+          <code>s.replace(/^[-_\s]+|[-_\s]+$/g, '')</code>를 먼저 적용하면 앞뒤 구분자가
+          사라진다. 중간 구분자가 연달아 있는 경우는 <code>+</code> 덕분에 이미 한 번에
+          처리되므로 걱정하지 않아도 된다.
+        </p>
+        <p>
+          숫자가 낀 이름도 경계가 애매하다. <code>toCamel('address_2_line')</code>은
+          <code>'address2Line'</code>이 되고, <code>toSnake('address2Line')</code>은
+          <code>'address2_line'</code>으로 돌아온다. 숫자 앞뒤에 구분자를 넣을지는 규칙 문제라
+          정답이 없다. <code>oauth2_token</code>처럼 숫자가 단어에 붙은 이름은
+          <code>'oauth2Token'</code>이 되는데, 팀이 <code>oauth2Token</code>과
+          <code>oAuth2Token</code> 중 뭘 쓰는지 정해두지 않으면 변환할 때마다 흔들린다.
+        </p>
+        <p>
+          왕복 변환에서 약어가 사라지는 것도 알아둘 점이다.
+          <code>toSnake('userProfileURL')</code>은 <code>'user_profile_url'</code>이 되지만,
+          다시 <code>toCamel</code>을 적용하면 <code>'userProfileUrl'</code>이라 원래의
+          <code>URL</code> 대문자는 돌아오지 않는다. 변환은 한 방향으로만 쓰는 게 원칙이다.
+          서버로 되돌릴 때는 원래 키를 보관해 두거나, 약어 목록을 따로 관리해야 한다.
+        </p>
+        <p>
+          재귀 변환에서는 <code>Date</code> 같은 객체가 걸린다. <code>typeof new Date()</code>는
+          <code>'object'</code>라서 재귀 함수에 들어가는데, 열거 가능한 키가 없어 빈 객체로
+          바뀌어 버린다. 날짜나 클래스 인스턴스가 섞인 데이터는 JSON 응답처럼 순수한 객체일 때만
+          일괄 변환을 쓰고, 아니면 필드를 골라 옮기는 편이 안전하다.
+        </p>
+
+        <h2>흔한 실수 5가지</h2>
+        <ul>
+          <li>
+            <strong>이미 camelCase인 값에 <code>toCamel</code>을 다시 적용한다.</strong>
+            맨 앞의 <code>toLowerCase()</code> 때문에 <code>'userName'</code>이
+            <code>'username'</code>으로 뭉개진다. 변환은 경계에서 한 번만 한다.
+          </li>
+          <li>
+            <strong>약어를 생각하지 않고 한 줄짜리 <code>toSnake</code>를 쓴다.</strong>
+            <code>userId</code>는 멀쩡해도 <code>userID</code>는 <code>user_i_d</code>가 된다.
+            데이터에 약어가 있는지 먼저 확인한다.
+          </li>
+          <li>
+            <strong>변환을 여기저기 흩뿌린다.</strong> 컴포넌트마다 변환하면 어느 키가 어느
+            형식인지 추적이 안 된다. 입구와 출구 두 곳으로 몰아둔다.
+          </li>
+          <li>
+            <strong>왕복 변환이 원래대로 돌아온다고 믿는다.</strong> 약어 대문자는 돌아오지
+            않는다. 되돌릴 일이 있으면 원본 키를 따로 들고 있는다.
+          </li>
+          <li>
+            <strong>SQL 백참조 문법을 JS와 같은 줄 안다.</strong> MySQL은 <code>$1</code>,
+            PostgreSQL과 Oracle은 <code>\1</code>이다. 틀리면 에러 없이 원본이 그대로 나온다.
+          </li>
+        </ul>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -212,14 +359,53 @@ SELECT REGEXP_REPLACE('userName', '([a-z0-9])([A-Z])', '$1_$2');</code></pre>
             <code>'username'</code>이 된다. 어느 쪽 형식인지 먼저 확인한다.
           </li>
           <li>
-            <strong>구분자가 두 번 연달아 있으면 결과가 어긋난다.</strong>
-            <code>'user__name'</code>은 <code>'user_Name'</code>이 된다. 서버 데이터가 지저분하면
-            <code>replace(/_+/g, '_')</code>로 먼저 정리한다.
+            <strong>맨 앞 구분자는 첫 글자를 대문자로 만든다.</strong>
+            <code>toCamel('_user_name')</code>은 <code>'UserName'</code>이 되고, 맨 뒤 구분자는
+            그대로 남는다. 서버 데이터가 지저분하면
+            <code>replace(/^[-_\s]+|[-_\s]+$/g, '')</code>로 양끝을 먼저 정리한다.
           </li>
           <li>
             <strong>DB별 백참조 문법을 확인한다.</strong> MySQL은 <code>$1</code>, PostgreSQL·Oracle은
             <code>\1</code>이다. 잘못 쓰면 에러 없이 치환이 안 되고 원본 문자열이 그대로 나온다.
           </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>PascalCase로 바꾸려면 어떻게 하나요?</h3>
+        <p>
+          <code>toCamel</code> 결과의 첫 글자만 대문자로 올리면 된다. 위 실전 패턴의
+          <code>toPascal</code>이 그 방식이다. 반대로 PascalCase를 snake_case로 내리는 건
+          <code>toSnake('UserName')</code>처럼 두 줄짜리 함수가 그대로 처리해서
+          <code>'user_name'</code>이 된다.
+        </p>
+        <h3>한글이 섞인 키도 변환되나요?</h3>
+        <p>
+          정규식이 영문자와 숫자만 보기 때문에 한글 부분은 건드리지 않고 지나간다. 다만 키에
+          한글이 들어가는 설계 자체가 드물고, 구분자 뒤 한글이 와도 대문자 변환이 일어나지
+          않아 구분자만 사라진다. 한글 키는 변환 대상에서 빼는 게 낫다.
+        </p>
+        <h3>빈 문자열이나 한 글자도 안전한가요?</h3>
+        <p>
+          안전하다. <code>toCamel('')</code>은 <code>''</code>, <code>toSnake('a')</code>는
+          <code>'a'</code>, <code>toSnake('A')</code>는 <code>'a'</code>를 돌려준다.
+          <code>null</code>이나 <code>undefined</code>가 들어올 수 있으면 호출 전에 막아야 한다.
+          문자열 메서드를 부르는 순간 에러가 난다.
+        </p>
+        <h3>lodash를 쓰는 게 낫지 않나요?</h3>
+        <p>
+          이미 프로젝트에 lodash가 있으면 그쪽이 편하다. 없을 때 이름 변환 하나 때문에 추가하는
+          건 과하다. 이 글의 함수 두 개면 약어까지 처리되고, 규칙이 코드에 드러나서 팀이
+          합의한 표기법을 강제하기도 쉽다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>변환 지점이 입구(API 응답 수신)와 출구(요청 전송) 두 곳으로 모여 있는가</li>
+          <li>약어(URL·ID·HTTP)가 있는 데이터에 두 줄짜리 <code>toSnake</code>를 쓰는가</li>
+          <li>이미 변환된 값에 같은 변환을 다시 적용하지 않는가</li>
+          <li>중첩 객체와 배열까지 재귀로 처리하는가, <code>Date</code> 같은 객체는 제외했는가</li>
+          <li>양끝 구분자가 섞인 데이터는 변환 전에 정리하는가</li>
+          <li>SQL에서 쓸 때 DB별 백참조 문법(<code>$1</code> vs <code>\1</code>)을 확인했는가</li>
         </ul>
 
         <div class="related">
