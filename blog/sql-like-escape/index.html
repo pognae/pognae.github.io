@@ -47,7 +47,7 @@
         "description": "LIKE 와일드카드 %·_를 문자 그대로 찾는 ESCAPE 방법과 DB별 차이, 인덱스 주의점.",
         "inLanguage": "ko",
         "datePublished": "2026-12-07",
-        "dateModified": "2026-12-07",
+        "dateModified": "2026-12-18",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/sql-like-escape/"
@@ -94,7 +94,7 @@
           LIKE에서 %는 아무 문자, _는 한 문자다. 그래서 '100% 할인'처럼 데이터 안에 %·_가
           들어 있으면 그대로 검색하면 안 된다. ESCAPE로 와일드카드를 끄고 문자 그대로 찾는다.
         </p>
-        <p class="meta-line">2026-12-07 · 까치머리</p>
+        <p class="meta-line">2026-12-07 · Updated 2026-12-18 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -141,8 +141,8 @@ WHERE name LIKE '%김\_%' ESCAPE '\';
 -- '김_철'만 나온다</code></pre>
 
         <p>
-          MySQL은 <code>\</code>가 기본 이스케이프 문자라 ESCAPE를 생략해도 되지만, 명시하는
-          편이 안전하다. PostgreSQL·Oracle은 기본 이스케이프가 없어 ESCAPE를 꼭 써야 한다.
+          MySQL·PostgreSQL은 <code>\</code>가 기본 이스케이프 문자라 ESCAPE를 생략해도 되지만,
+          명시하는 편이 안전하다. Oracle·SQLite는 기본 이스케이프가 없어 ESCAPE를 꼭 써야 한다.
         </p>
 
         <pre><code>-- SQL Server는 대괄호로도 된다
@@ -183,6 +183,185 @@ SELECT name FROM users WHERE name LIKE '%김[_]%';</code></pre>
           </table>
         </div>
 
+
+        <h2>4. 방법 선택 가이드 — 질문으로 고른다</h2>
+        <p>
+          LIKE를 쓰기 전에 먼저 물을 것은 검색 방식이다. 값이 정확히 같은 행을 찾는지,
+          앞부분만 맞으면 되는지, 중간에 들어 있기만 하면 되는지, 검색어 속
+          <code>%</code>와 <code>_</code>를 글자 그대로 봐야 하는지에 따라 쿼리가 달라진다.
+          이 구분을 건너뛰고 무조건 <code>LIKE '%검색어%'</code>로 감싸면, 결과는 나오는데
+          의도보다 넓게 잡히는 일이 생긴다.
+        </p>
+        <ul>
+          <li>
+            <strong>정확히 같은 값인가?</strong> 그러면 LIKE를 쓸 이유가 없다.
+            <code>WHERE name = '100% 할인'</code>처럼 등호로 비교하면
+            <code>%</code>도 <code>_</code>도 그냥 글자다. 코드값·상태값·정확한 상품명을
+            찾을 때가 여기 해당한다.
+          </li>
+          <li>
+            <strong>앞부분이 같은가?</strong> <code>LIKE '김%'</code>처럼 뒤에만
+            <code>%</code>를 붙인다. 앞이 고정돼 있으면 인덱스를 탈 수 있어, 이름·코드
+            접두사 검색에 맞는 형태다.
+          </li>
+          <li>
+            <strong>어디에 들어 있어도 되는가?</strong> <code>LIKE '%할인%'</code>처럼
+            양쪽에 붙인다. 편하지만 앞에 <code>%</code>가 있어 인덱스를 타기 어렵다.
+            데이터가 적을 때는 괜찮고, 많아지면 전문 검색을 따로 본다.
+          </li>
+          <li>
+            <strong>검색어에 <code>%</code>·<code>_</code>·이스케이프 문자가 들어 있는가?</strong>
+            그러면 그 글자들 앞에 이스케이프 문자를 붙이고 <code>ESCAPE</code>를 명시한다.
+            검색어를 사용자가 입력하는 화면이라면, 입력값에 이 글자가 없다고 가정하면 안 된다.
+          </li>
+          <li>
+            <strong>대소문자를 구분해야 하는가?</strong> 이건 LIKE 자체보다 컬럼의
+            콜레이션(collation)이 정한다. MySQL의 <code>_ci</code> 콜레이션은 대소문자를
+            구분하지 않고, PostgreSQL의 LIKE는 구분하며 구분 없는 검색은
+            <code>ILIKE</code>를 쓴다. 같은 쿼리라도 DB를 옮기면 결과가 달라질 수 있는 지점이다.
+          </li>
+        </ul>
+        <p>
+          정리하면 등호, 접두사, 포함, 이스케이프 순서로 좁혀서 고른다. 넓은 검색부터
+          쓰면 당장은 결과가 나와서 넘어가기 쉽지만, 데이터가 쌓인 뒤에야 엉뚱한 행까지
+          잡히고 있었다는 사실이 드러난다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+        <h3>할인율이 들어간 상품만 찾기</h3>
+        <p>
+          상품명에 <code>50%</code>가 들어간 행만 찾고 싶다고 하자. 이스케이프 없이
+          <code>LIKE '%50%%'</code>라고 쓰면 <code>50</code> 뒤에 무엇이 와도 잡힌다.
+          이스케이프 문자를 <code>!</code>로 정하면 역슬래시의 문자열 처리 차이를 피할 수
+          있어, DB를 옮겨도 같은 뜻이 유지된다.
+        </p>
+        <pre><code>SELECT name FROM products
+WHERE name LIKE '%50!%%' ESCAPE '!';
+-- '50% 세일', '50%_특가'만 나온다
+-- '500원', '50!% 세일'은 나오지 않는다</code></pre>
+        <p>
+          패턴을 조각으로 나눠 보면 앞의 <code>%</code>는 아무 문자, <code>50</code>은
+          글자 그대로, <code>!%</code>는 <code>%</code>라는 글자, 마지막 <code>%</code>는
+          다시 아무 문자다. 이스케이프 문자는 바로 뒤 한 글자의 뜻만 바꾼다.
+        </p>
+
+        <h3>밑줄이 들어간 컬럼명·코드 찾기</h3>
+        <p>
+          문서나 로그에서 <code>user_id</code>라는 문자열을 찾을 때도 같은 문제가 생긴다.
+          <code>_</code>가 한 글자 와일드카드라서 <code>userXid</code>까지 잡힌다.
+          스네이크 케이스 이름이 많은 개발 데이터에서는 자주 만나는 경우다.
+        </p>
+        <pre><code>SELECT title FROM docs
+WHERE title LIKE '%user!_id%' ESCAPE '!';
+-- 'user_id 컬럼', 'user_id'만 나온다
+-- 'userXid 컬럼'은 나오지 않는다</code></pre>
+        <p>
+          반대로 <code>_</code>의 와일드카드 기능을 일부러 쓰는 경우도 있다.
+          <code>LIKE '김_'</code>는 <code>김철</code>·<code>김영</code>처럼 두 글자 이름만
+          잡고 <code>김</code>이나 <code>김철수</code>는 잡지 않는다. 한글 한 글자도,
+          이모지 하나도 한 문자로 센다. 글자 수를 고정하고 싶을 때 유용하다.
+        </p>
+
+        <h3>사용자가 입력한 검색어를 그대로 찾기</h3>
+        <p>
+          검색창 입력값은 무엇이 들어올지 모른다. 사용자가 <code>50%</code>라고 치면
+          <code>%</code>라는 글자를 찾고 싶은 것이지, 와일드카드를 쓰고 싶은 게 아니다.
+          그래서 입력값을 패턴에 넣기 전에 이스케이프 문자, <code>%</code>,
+          <code>_</code> 순서로 바꿔야 한다. SQL 안에서 바꾸면 이렇게 된다.
+        </p>
+        <pre><code>-- MySQL
+SELECT name FROM products
+WHERE name LIKE CONCAT('%',
+  REPLACE(REPLACE(REPLACE(?, '!', '!!'), '%', '!%'), '_', '!_'),
+  '%') ESCAPE '!';
+-- ?에 '50%'가 들어오면 패턴은 '%50!%%'가 된다</code></pre>
+        <p>
+          순서가 중요하다. <code>!</code>를 먼저 <code>!!</code>로 바꿔야, 뒤에서
+          <code>%</code> 앞에 붙인 <code>!</code>까지 두 배가 되지 않는다. 순서를 뒤집으면
+          <code>50%</code>가 <code>50!!%</code>로 바뀌어, <code>50!</code> 뒤에 아무 문자나
+          오는 행을 찾게 된다. 애플리케이션 코드에서 같은 치환을 해도 되고, 그쪽이
+          테스트하기는 더 쉽다. 어느 쪽이든 치환은 한곳에 모아 두고 검색 화면마다
+          다시 쓰지 않는 편이 안전하다.
+        </p>
+        <p>
+          주의할 점은 바인드 파라미터(<code>?</code>)가 이 일을 대신해 주지 않는다는
+          것이다. 파라미터 바인딩은 SQL 인젝션을 막아 주지만, 값 안의 <code>%</code>와
+          <code>_</code>는 여전히 와일드카드로 동작한다. 인젝션 방지와 LIKE 이스케이프는
+          별개의 처리다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <h3>역슬래시는 문자열 리터럴 단계에서도 한 번 처리된다</h3>
+        <p>
+          <code>\</code>를 이스케이프 문자로 쓰면 헷갈리는 이유는, 패턴이 LIKE에 닿기 전에
+          문자열 리터럴로 먼저 해석되기 때문이다. MySQL에서는 <code>'\\%'</code>가
+          문자열 <code>\%</code>가 되고, LIKE가 그걸 <code>%</code>라는 글자로 읽는다.
+          그런데 PostgreSQL은 기본 설정에서 역슬래시를 문자열 안에서 그대로 두므로,
+          같은 <code>'\\%'</code>는 역슬래시 두 개와 <code>%</code>가 되어 역슬래시라는
+          글자 뒤에 아무 문자나 오는 패턴이 된다. MySQL에서 잘 돌던 쿼리를 그대로
+          옮겼는데 결과가 달라지는 전형적인 경우다.
+        </p>
+        <p>
+          이 차이를 피하는 가장 쉬운 방법은 이스케이프 문자를 <code>!</code>처럼
+          문자열 처리와 무관한 글자로 정하는 것이다. <code>ESCAPE '!'</code>라고 명시하면
+          MySQL·PostgreSQL·Oracle·SQLite에서 같은 패턴이 같은 뜻이 된다. 역슬래시 자체를
+          찾을 때도 <code>LIKE '%C:\%' ESCAPE '!'</code>처럼 쓰면 겹쳐 쓸 필요가 없다.
+        </p>
+
+        <h3>ESCAPE만 쓰고 패턴에 표시를 안 붙인 경우</h3>
+        <p>
+          <code>ESCAPE</code> 절은 어떤 글자가 이스케이프 문자인지 알려 줄 뿐, 패턴 안의
+          <code>%</code>를 자동으로 글자로 바꿔 주지 않는다. <code>LIKE '%100%%' ESCAPE '!'</code>라고
+          써도 <code>!%</code>가 없으므로 뒤의 <code>%</code>는 여전히 와일드카드다.
+          선언과 표시, 두 가지가 다 있어야 동작한다.
+        </p>
+
+        <h3>NULL은 LIKE에도, NOT LIKE에도 잡히지 않는다</h3>
+        <p>
+          값이 NULL인 행은 <code>name LIKE '%'</code>에도 걸리지 않고
+          <code>name NOT LIKE '김%'</code>에도 걸리지 않는다. 비교 결과가 참도 거짓도 아닌
+          NULL이라 WHERE에서 빠지기 때문이다. 검색 결과에서 빈 값이 조용히 사라지는 게
+          문제라면 <code>COALESCE(name, '')</code>로 감싸거나
+          <code>OR name IS NULL</code>을 붙여 의도를 드러낸다.
+        </p>
+
+        <h3>앞에 %가 붙으면 인덱스를 못 탄다</h3>
+        <p>
+          <code>LIKE '김%'</code>는 시작 글자가 고정돼 있어 인덱스의 해당 구간만 보면 되지만,
+          <code>LIKE '%김%'</code>는 모든 행을 훑어야 한다. 이스케이프를 잘해도 이 비용은
+          그대로다. 포함 검색이 화면의 핵심 기능이고 데이터가 많다면, 전문 검색 인덱스나
+          검색 전용 컬럼을 따로 두는 쪽이 맞다. 반대로 접두사 검색으로 충분한 화면에서
+          습관처럼 양쪽에 <code>%</code>를 붙이는 것도 흔한 낭비다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>사용자 입력값을 이스케이프 없이 패턴에 넣기.</strong> 검색어에
+            <code>%</code> 하나만 들어와도 전체 행이 나온다. 입력값은 항상
+            <code>!</code>·<code>%</code>·<code>_</code> 치환을 거친 뒤 패턴에 넣는다.
+          </li>
+          <li>
+            <strong>바인드 파라미터를 믿고 이스케이프를 생략하기.</strong> 파라미터는
+            인젝션을 막을 뿐 와일드카드는 그대로 살아 있다. 두 처리를 따로 한다.
+          </li>
+          <li>
+            <strong>치환 순서 뒤집기.</strong> <code>%</code>를 먼저 바꾸고
+            <code>!</code>를 나중에 두 배로 만들면, 붙여 둔 이스케이프 표시까지 바뀌어
+            엉뚱한 패턴이 된다. 이스케이프 문자부터 처리한다.
+          </li>
+          <li>
+            <strong>MySQL의 <code>\\%</code> 패턴을 다른 DB에 그대로 복사하기.</strong>
+            문자열 리터럴 해석이 달라 결과가 바뀐다. <code>ESCAPE '!'</code>로 통일하면
+            이 문제가 사라진다.
+          </li>
+          <li>
+            <strong>정확히 같은 값을 LIKE로 찾기.</strong> 등호로 충분한 곳에
+            <code>LIKE '%값%'</code>를 쓰면 비슷한 값까지 잡히고 인덱스도 못 탄다.
+            검색 방식을 먼저 정하고 연산자를 고른다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -192,8 +371,8 @@ SELECT name FROM users WHERE name LIKE '%김[_]%';</code></pre>
             <code>LIKE '%100!%%' ESCAPE '!'</code>처럼 쓴다.
           </li>
           <li>
-            <strong>ESCAPE를 생략하면 DB마다 기본값이 다르다.</strong> MySQL은
-            <code>\</code>가 기본이라 생략해도 되지만, PostgreSQL·Oracle은 기본 이스케이프가
+            <strong>ESCAPE를 생략하면 DB마다 기본값이 다르다.</strong> MySQL·PostgreSQL은
+            <code>\</code>가 기본이라 생략해도 되지만, Oracle·SQLite는 기본 이스케이프가
             없다. 어느 DB에서든 ESCAPE를 명시하면 같은 쿼리가 된다.
           </li>
           <li>
@@ -201,6 +380,46 @@ SELECT name FROM users WHERE name LIKE '%김[_]%';</code></pre>
             <code>LIKE '%...%'</code>는 처음부터 전체를 훑는다. 검색량이 많으면 전문
             검색(FULLTEXT)이나, 검색용 컬럼을 따로 두는 방법을 본다.
           </li>
+        </ul>
+
+
+        <h2>FAQ</h2>
+        <h3>ESCAPE 문자는 무엇을 고르는 게 좋나요?</h3>
+        <p>
+          데이터에 거의 나오지 않고 문자열 처리와 얽히지 않는 한 글자가 좋다.
+          <code>!</code>가 무난하다. 역슬래시는 DB마다 문자열 해석이 달라서, 쿼리를
+          옮길 일이 있다면 피하는 편이 낫다. 어떤 글자를 골랐든 <code>ESCAPE</code>로
+          명시해 두면 읽는 사람이 기본값을 추측하지 않아도 된다.
+        </p>
+        <h3>%라는 글자가 들어간 행만 찾으려면요?</h3>
+        <p>
+          <code>WHERE name LIKE '%!%%' ESCAPE '!'</code>라고 쓴다. 앞뒤
+          <code>%</code>는 아무 문자, 가운데 <code>!%</code>는 <code>%</code>라는
+          글자다. 밑줄만 찾을 때는 <code>'%!_%'</code>로 같은 방식으로 쓴다.
+        </p>
+        <h3>대소문자를 구분하지 않고 찾으려면요?</h3>
+        <p>
+          DB마다 다르다. PostgreSQL은 <code>ILIKE</code>를 쓰고, MySQL은 컬럼
+          콜레이션이 <code>_ci</code>이면 LIKE가 이미 대소문자를 구분하지 않는다.
+          SQL Server도 콜레이션 설정에 따라 달라진다. 쿼리를 옮길 때는 이 부분부터
+          확인한다.
+        </p>
+        <h3>이스케이프하면 인덱스를 탈 수 있나요?</h3>
+        <p>
+          이스케이프와 인덱스는 별개다. 패턴 앞이 고정된 접두사 검색이면 인덱스를
+          탈 수 있고, 앞에 <code>%</code>가 붙은 포함 검색이면 이스케이프 여부와
+          관계없이 전체를 훑는다. 느린 검색을 고치려면 패턴의 앞부분부터 본다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>등호·접두사·포함 중 어느 검색인지 먼저 정했는가</li>
+          <li>검색어 속 <code>%</code>·<code>_</code>·이스케이프 문자를 치환했는가</li>
+          <li>치환 순서가 이스케이프 문자, <code>%</code>, <code>_</code> 순인가</li>
+          <li><code>ESCAPE</code>를 명시했고 패턴에도 표시가 붙어 있는가</li>
+          <li>바인드 파라미터와 LIKE 이스케이프를 따로 처리했는가</li>
+          <li>NULL 행이 결과에서 빠져도 되는지 확인했는가</li>
+          <li>앞에 <code>%</code>가 붙은 검색이라면 데이터 양을 감당할 수 있는가</li>
         </ul>
 
         <div class="related">
