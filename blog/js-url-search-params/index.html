@@ -47,7 +47,7 @@
         "description": "URLSearchParams로 쿼리스트링 파싱·수정·삭제하기, 바꾼 쿼리를 주소창에 반영하는 법.",
         "inLanguage": "ko",
         "datePublished": "2026-12-08",
-        "dateModified": "2026-12-08",
+        "dateModified": "2026-12-19",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-url-search-params/"
@@ -94,7 +94,7 @@
           <code>?page=2&amp;tab=all</code> 같은 쿼리스트링은 split으로 자르지 말고
           URLSearchParams로 읽는다. 값 읽기·바꾸기·지우기가 한 줄씩이다.
         </p>
-        <p class="meta-line">2026-12-08 · 까치머리</p>
+        <p class="meta-line">2026-12-08 · Updated 2026-12-19 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -209,6 +209,181 @@ history.replaceState(null, '', location.pathname);</code></pre>
           </table>
         </div>
 
+        <h2>4. 방법 선택 가이드</h2>
+        <p>
+          읽을 때는 <code>new URLSearchParams(location.search)</code>면 충분하다.
+          <code>location.search</code>는 물음표를 포함해 <code>?page=2</code> 형태로 오는데,
+          생성자가 앞의 물음표를 알아서 떼어낸다. 물음표 없는 문자열
+          <code>'page=2&amp;tab=all'</code>을 넘겨도 똑같이 동작하므로, 저장해 둔 쿼리
+          문자열을 다시 읽을 때도 같은 코드를 쓴다.
+        </p>
+        <p>
+          주소를 고쳐서 다시 쓸 계획이면 처음부터 <code>new URL(location.href)</code>로
+          시작하는 편이 낫다. <code>url.searchParams</code>를 고치면 <code>url.href</code>에
+          바로 반영되고, 경로와 해시까지 한 객체에서 다룰 수 있다. 반대로 쿼리만 따로
+          만들어 링크 뒤에 붙일 때는 <code>URLSearchParams</code> 단독으로 만들고
+          <code>'?' + params.toString()</code>으로 붙인다. 이때 파라미터가 하나도 없으면
+          물음표만 남으니, 빈 경우를 따로 처리한다.
+        </p>
+        <p>
+          폼 값을 쿼리 형태로 보낼 때도 같은 객체를 쓴다.
+          <code>new URLSearchParams(new FormData(form))</code>처럼 폼 데이터를 넘기면
+          입력값이 그대로 파라미터가 되고, 이 객체를 <code>fetch</code> 본문에 넣으면
+          <code>application/x-www-form-urlencoded</code> 형식으로 인코딩돼 나간다.
+          체크박스처럼 같은 이름이 여러 개면 값도 여러 개 실린다.
+        </p>
+        <p>
+          객체로 바꿔 쓰고 싶으면 <code>Object.fromEntries(params)</code>가 빠르다. 다만
+          같은 키가 여러 개면 마지막 값만 남는다. 태그처럼 다중값이 있는 쿼리는
+          <code>getAll</code>로 따로 꺼내야 하며, 객체 변환 하나로 끝내려 하면 값이
+          조용히 사라진다.
+        </p>
+
+        <h2>5. 실전 패턴</h2>
+        <h3>패턴 1. 필터 상태를 주소에 동기화하기</h3>
+        <p>
+          검색 조건을 주소에 남겨두면 새로고침해도 조건이 유지되고, 링크를 복사해 공유할
+          수도 있다. 핵심은 비어 있는 조건은 파라미터 자체를 넣지 않는 것이다. 빈 값이
+          쌓이면 주소가 지저분해지고, 서버 쪽에서 빈 문자열과 없음이 다르게 처리될 수
+          있다.
+        </p>
+
+        <pre><code>function buildQuery(state) {
+  const params = new URLSearchParams();
+  if (state.keyword) params.set('q', state.keyword);
+  if (state.category !== 'all') params.set('cat', state.category);
+  if (state.page &gt; 1) params.set('page', String(state.page));
+  return params.toString();
+}
+
+buildQuery({ keyword: '노트북', category: 'all', page: 1 });
+// 'q=%EB%85%B8%ED%8A%B8%EB%B6%81'
+buildQuery({ keyword: '', category: 'book', page: 3 });
+// 'cat=book&amp;page=3'</code></pre>
+
+        <p>
+          기본값인 조건은 빼는 것이 규칙이다. 카테고리가 전체이거나 1페이지면 굳이 적지
+          않는다. 읽는 쪽에서는 없는 키에 기본값을 채우면 되므로 양쪽이 맞아떨어진다.
+        </p>
+
+        <h3>패턴 2. 체크박스 다중값 갈아끼우기</h3>
+        <p>
+          태그 필터처럼 같은 키에 값이 여러 개 붙는 경우, 선택이 바뀔 때마다 옛 값을 전부
+          지우고 새로 붙인다. <code>delete</code>가 그 키를 통째로 지우므로 한 줄로
+          정리된다.
+        </p>
+
+        <pre><code>const params = new URLSearchParams('tag=js&amp;tag=sql&amp;page=2');
+
+function setTags(params, tags) {
+  params.delete('tag');
+  for (const tag of tags) params.append('tag', tag);
+}
+
+setTags(params, ['css', 'html']);
+params.toString();        // 'page=2&amp;tag=css&amp;tag=html'
+params.getAll('tag');     // ['css', 'html']</code></pre>
+
+        <p>
+          지웠다 다시 붙이면 그 키는 맨 뒤로 이동한다. 파라미터 순서가 바뀌어도 동작에는
+          문제가 없지만, 주소를 문자열로 비교하는 코드가 있으면 순서 변화 때문에 다른
+          주소로 판단할 수 있다.
+        </p>
+
+        <h3>패턴 3. 추적 파라미터만 걷어내고 공유 링크 만들기</h3>
+        <p>
+          광고 링크를 복사하면 <code>utm_source</code> 같은 추적 파라미터가 따라온다.
+          공유용 링크를 만들 때는 이런 키만 골라 지우고 나머지는 그대로 둔다. 키 목록을
+          먼저 배열로 뽑아야 하는 이유는, 순회하면서 지우면 건너뛰는 항목이 생기기
+          때문이다.
+        </p>
+
+        <pre><code>const url = new URL('https://example.com/post?id=7&amp;utm_source=mail&amp;utm_medium=link');
+
+for (const key of [...url.searchParams.keys()]) {
+  if (key.startsWith('utm_')) url.searchParams.delete(key);
+}
+
+url.href;  // 'https://example.com/post?id=7'</code></pre>
+
+        <h2>6. 함정 심화</h2>
+        <p>
+          <strong>공백은 <code>+</code>로 오간다.</strong> 쿼리스트링에서
+          <code>q=a+b</code>는 공백이 든 <code>'a b'</code>로 읽히고,
+          <code>toString()</code>도 공백을 <code>+</code>로 쓴다. 반면
+          <code>encodeURIComponent('a b')</code>는 <code>a%20b</code>를 만든다. 둘 다
+          읽는 쪽에서는 공백으로 풀리지만, 진짜 더하기 기호를 값에 넣으려면
+          <code>%2B</code>로 인코딩돼야 한다. <code>set</code>으로 넣으면 알아서
+          처리되지만, 문자열을 손으로 이어 붙이면 여기서 깨진다.
+        </p>
+
+        <pre><code>new URLSearchParams('q=a+b').get('q');   // 'a b'
+new URLSearchParams('q=a%2Bb').get('q'); // 'a+b'
+
+const p = new URLSearchParams();
+p.set('q', 'a+b c');
+p.toString();  // 'q=a%2Bb+c'</code></pre>
+
+        <p>
+          <strong>값 없는 키와 빈 값은 다르다.</strong> <code>?flag</code>처럼 등호가
+          없어도 키는 존재하고 값은 빈 문자열이다. <code>get</code>이
+          <code>null</code>을 돌려주는 것은 키 자체가 없을 때뿐이다. 그래서 존재 확인은
+          <code>has</code>로, 값 확인은 빈 문자열까지 포함해 판단해야 한다.
+          <code>params.get('flag') || '기본값'</code> 같은 코드는 빈 문자열도 기본값으로
+          바꾸므로, 의도와 맞는지 확인한다.
+        </p>
+
+        <pre><code>const p = new URLSearchParams('flag&amp;empty=&amp;zero=0');
+p.has('flag');     // true
+p.get('flag');     // ''
+p.get('empty');    // ''
+p.get('missing');  // null</code></pre>
+
+        <p>
+          <strong>해시 뒤는 쿼리가 아니다.</strong> <code>?page=2#section</code>에서
+          <code>location.search</code>는 <code>?page=2</code>까지만이고 해시는
+          <code>location.hash</code>로 따로 온다. 해시 안에 파라미터를 넣는 옛 방식의
+          주소는 <code>location.hash.slice(1)</code>을 따로 파싱해야 한다. 또 세미콜론은
+          구분자가 아니어서 <code>a=1;b=2</code>는 값에 세미콜론이 포함된 하나로 읽힌다.
+        </p>
+        <p>
+          <strong>순서는 유지되지만 보장으로 쓰지 않는다.</strong> 기존 키를
+          <code>set</code>하면 원래 위치에서 값만 바뀌고, 새 키는 맨 뒤에 붙는다. 다만
+          서버나 다른 라이브러리가 순서를 바꿀 수 있으니, 주소 비교는 문자열이 아니라
+          파싱한 값으로 한다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ul>
+          <li>
+            <strong>숫자 계산을 문자열로 한다.</strong> <code>get('page') + 1</code>은
+            <code>'21'</code>이 된다. 읽자마자 <code>Number</code>로 바꾸고, 숫자가 아닌
+            값이 들어올 경우까지 <code>Number.isNaN</code>으로 걸러 기본값으로 돌린다.
+          </li>
+          <li>
+            <strong>다중값을 set으로 덮는다.</strong> 태그처럼 값이 여러 개인 키에
+            <code>set</code>을 쓰면 하나만 남는다. 추가는 <code>append</code>, 전체
+            교체는 <code>delete</code> 후 <code>append</code> 반복으로 한다.
+          </li>
+          <li>
+            <strong>이미 인코딩된 값을 또 인코딩한다.</strong>
+            <code>set('q', encodeURIComponent('한글'))</code>처럼 넘기면 퍼센트 기호까지
+            다시 인코딩돼 <code>%25ED...</code>가 된다. <code>set</code>에는 원본
+            문자열을 그대로 넘긴다.
+          </li>
+          <li>
+            <strong>replaceState 뒤에 뒤로가기를 기대한다.</strong>
+            <code>replaceState</code>는 기록을 남기지 않아 뒤로가기로 이전 필터로
+            돌아갈 수 없다. 돌아가게 하려면 <code>pushState</code>를 쓰고,
+            <code>popstate</code> 이벤트에서 주소를 다시 읽어 화면을 맞춘다.
+          </li>
+          <li>
+            <strong>빈 파라미터를 남긴다.</strong> 검색어를 지웠는데
+            <code>?q=&amp;page=1</code>이 남으면 공유 링크가 지저분하고, 서버가 빈 값을
+            조건으로 해석할 수도 있다. 값이 비면 <code>delete</code>로 키 자체를 뺀다.
+          </li>
+        </ul>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -226,6 +401,48 @@ history.replaceState(null, '', location.pathname);</code></pre>
             필터를 바꿀 때 뒤로가기로 돌아오게 하려면 <code>pushState</code>, 조용히
             주소만 고치려면 <code>replaceState</code>를 쓴다.
           </li>
+        </ul>
+
+
+        <h2>FAQ</h2>
+        <h3>한글 검색어를 넣으면 주소가 어떻게 되나요?</h3>
+        <p>
+          <code>set('q', '노트북')</code> 후 <code>toString()</code>을 하면
+          <code>q=%EB%85%B8%ED%8A%B8%EB%B6%81</code>처럼 퍼센트 인코딩된 문자열이
+          나온다. 브라우저 주소창은 이를 한글로 보여주기도 하지만, 실제 주소 문자열은
+          인코딩된 형태다. 읽는 쪽에서는 <code>get('q')</code>가 원래 한글로 풀어주므로
+          따로 디코딩할 필요가 없다.
+        </p>
+        <h3>배열은 반복 키와 쉼표 중 무엇으로 보내나요?</h3>
+        <p>
+          정해진 규칙은 없고 받는 쪽과 맞추는 것이 중요하다. 반복 키
+          (<code>tag=js&amp;tag=sql</code>)는 <code>getAll</code>로 바로 읽히고 값에
+          쉼표가 들어가도 안전하다. 쉼표 방식(<code>tag=js,sql</code>)은 주소가 짧지만
+          읽을 때 <code>split(',')</code>이 필요하고 빈 값 처리가 번거롭다. 직접 만드는
+          화면끼리 주고받는다면 반복 키가 단순하다.
+        </p>
+        <h3>파라미터를 전부 객체로 바꾸려면요?</h3>
+        <p>
+          <code>Object.fromEntries(params)</code> 한 줄이면 된다. 단, 같은 키가 여러
+          개면 마지막 값만 남는다. 다중값이 섞여 있으면 그 키만 <code>getAll</code>로
+          따로 꺼내 객체에 덮어쓴다.
+        </p>
+        <h3>서버로 보낼 때도 쓸 수 있나요?</h3>
+        <p>
+          <code>fetch</code> 주소 뒤에 <code>'?' + params.toString()</code>을 붙이는
+          방법과, 본문에 객체를 그대로 넣는 방법이 있다. 본문에 넣으면 콘텐츠 타입이
+          자동으로 <code>application/x-www-form-urlencoded</code>로 잡힌다. JSON으로
+          보내는 API라면 객체로 변환해 <code>JSON.stringify</code>를 거친다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>읽은 값은 문자열이라는 전제로 숫자 변환과 기본값을 처리했는가</li>
+          <li>다중값 키는 <code>getAll</code>·<code>append</code>로 다루고 <code>set</code>으로 덮지 않았는가</li>
+          <li><code>set</code>에는 인코딩하지 않은 원본 문자열을 넘겼는가</li>
+          <li>빈 조건은 파라미터 자체를 빼서 주소에 남기지 않았는가</li>
+          <li>주소 변경이 뒤로가기 기록을 남겨야 하는지 정하고 <code>pushState</code>와 <code>replaceState</code>를 골랐는가</li>
+          <li>해시 뒤 값과 쿼리를 혼동하지 않았는가</li>
         </ul>
 
         <div class="related">
