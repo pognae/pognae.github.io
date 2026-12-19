@@ -47,7 +47,7 @@
         "description": "MySQL·Oracle·PostgreSQL·SQL Server의 날짜 포맷 함수와 포맷 문자 비교.",
         "inLanguage": "ko",
         "datePublished": "2026-12-06",
-        "dateModified": "2026-12-06",
+        "dateModified": "2026-12-20",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/sql-date-format/"
@@ -94,7 +94,7 @@
           함수 이름보다 포맷 문자가 문제다. <code>%m</code>과 <code>%i</code>, <code>MM</code>과
           <code>mi</code>가 DB마다 다른 뜻이라 결과가 조용히 틀어진다.
         </p>
-        <p class="meta-line">2026-12-06 · 까치머리</p>
+        <p class="meta-line">2026-12-06 · Updated 2026-12-20 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -225,6 +225,223 @@ SELECT TO_CHAR(created_at, 'YYYY-MM') AS ym, COUNT(*) FROM post GROUP BY 1;
 SELECT CONVERT(char(7), created_at, 23) AS ym, COUNT(*) FROM post GROUP BY CONVERT(char(7), created_at, 23);</code></pre>
         <p>2026-12-05 23:59:59, 2026-12-06 06:04:42, 2026-12-06 18:30:05 세 건이면 모두 <code>2026-12</code> 한 줄로 묶인다.</p>
 
+
+        <h2>6. 방법 선택 가이드 — 목적부터 정한다</h2>
+        <p>
+          날짜 포맷을 고를 때는 함수 이름보다 목적을 먼저 정한다. 화면에 보여줄
+          문자열인지, 월별로 묶을 키인지, 조건으로 거를 값인지에 따라 맞는 도구가
+          달라진다. 셋을 한 함수로 처리하려 들면 결과는 나오는데 정렬이 틀어지거나,
+          인덱스를 못 타거나, 시간대가 어긋나는 식으로 조용히 문제가 생긴다.
+        </p>
+        <ul>
+          <li>
+            <strong>화면에 보여줄 때</strong>는 포맷 함수가 맞다. 목록·상세·엑셀
+            다운로드처럼 사람이 읽는 자리에서는
+            <code>2026-12-06 06:04:42</code> 같은 고정 형식이든
+            <code>2026년 12월 6일</code> 같은 한글 표기든, DB에서 문자열로 만들어
+            내려보내도 되고 애플리케이션에서 바꿔도 된다. 화면 형식이 자주 바뀌는
+            서비스라면 날짜 값 그대로 내려보내고 화면 쪽에서 바꾸는 편이 수정 범위가
+            작다. 반대로 보고서 쿼리 하나로 끝나는 작업이면 DB에서 포맷까지 마치는
+            쪽이 빠르다.
+          </li>
+          <li>
+            <strong>월·일 단위로 묶을 때</strong>는 포맷 문자열을 그룹 키로 쓰는
+            방법이 가장 단순하다. <code>%Y-%m</code>이나 <code>YYYY-MM</code>처럼
+            자리수를 채운 형식이면 문자열 정렬이 곧 시간순 정렬이라
+            <code>ORDER BY ym</code>만으로 월 순서가 맞는다. PostgreSQL이면
+            <code>date_trunc('month', created_at)</code>처럼 날짜 값으로 자르는
+            방법도 있고, 이쪽은 결과를 다시 날짜로 계산하기 좋다. MySQL의
+            <code>DATE(created_at)</code>도 같은 용도다. 문자열 키는 표시까지 한 번에
+            끝나고, 날짜 키는 다음 달 계산 같은 후속 연산에 강하다.
+          </li>
+          <li>
+            <strong>조건으로 거를 때</strong>는 포맷 함수를 쓰지 않는다. 주의점에서
+            본 것처럼 컬럼을 함수로 감싸면 인덱스를 타지 못한다. 하루치든 한 달치든
+            시작 시각 이상, 다음 구간 시작 미만으로 범위를 자르는 형태가 기본이다.
+            끝 시각을 <code>23:59:59</code>로 잡으면 밀리초가 있는 행이 빠질 수 있어,
+            다음 날 0시를 미만으로 거는 쪽이 안전하다.
+          </li>
+          <li>
+            <strong>문자열을 날짜로 되돌릴 때</strong>는 반대 방향 함수를 쓴다.
+            MySQL은 <code>STR_TO_DATE</code>, Oracle은 <code>TO_DATE</code>,
+            PostgreSQL은 <code>TO_TIMESTAMP</code>와 <code>TO_DATE</code>, SQL
+            Server는 스타일 번호를 준 <code>CONVERT</code>나 실패 시
+            <code>NULL</code>을 돌려주는 <code>TRY_CONVERT</code>를 쓴다. 포맷
+            문자열은 출력 때와 같은 규칙을 따르므로, 입력 형식이
+            <code>06/12/2026</code>처럼 일·월 순서가 바뀌어 있으면 그 순서를 그대로
+            적어야 한다. 순서를 잘못 적으면 에러 없이 월과 일이 바뀐 날짜가 들어간다.
+          </li>
+        </ul>
+        <p>
+          정리하면 포맷 함수는 표시와 그룹 키까지만 맡기고, 비교와 정렬의 기준은
+          날짜 값 자체로 두는 것이 원칙이다. 이 경계만 지켜도 대부분의 날짜 버그는
+          처음부터 생기지 않는다.
+        </p>
+
+        <h2>7. 실전 패턴 3가지</h2>
+        <p><strong>패턴 1. 월별 집계에 범위 조건을 함께 건다.</strong></p>
+        <p>
+          월별 건수를 셀 때 그룹 키는 포맷 문자열로 만들되, 조회 범위는 날짜
+          범위로 먼저 좁힌다. 전체 테이블을 포맷 변환한 뒤 거르는 쿼리와, 인덱스로
+          한 해치만 읽어 묶는 쿼리는 행이 많을수록 차이가 커진다. 아래는
+          2026년 한 해를 월별로 세는 형태다. SQLite에서는
+          <code>strftime('%Y-%m', created_at)</code>가 같은 역할을 하고, 실제로
+          2026-12-05 23:59:59, 2026-12-06 06:04:42, 2026-12-06 18:30:05 세 건을
+          넣고 12월 범위만 걸면 <code>2026-12</code> 한 줄, 3건으로 묶이는 것을
+          확인했다.
+        </p>
+        <pre><code>-- MySQL: 2026년 월별 건수
+SELECT DATE_FORMAT(created_at, '%Y-%m') AS ym, COUNT(*) AS cnt
+FROM post
+WHERE created_at >= '2026-01-01 00:00:00'
+  AND created_at &lt;  '2027-01-01 00:00:00'
+GROUP BY ym
+ORDER BY ym;
+
+-- SQLite: 같은 쿼리 (분은 %M, MySQL의 %i와 다르다)
+SELECT strftime('%Y-%m', created_at) AS ym, COUNT(*) AS cnt
+FROM post
+WHERE created_at >= '2026-01-01'
+  AND created_at &lt;  '2027-01-01'
+GROUP BY ym
+ORDER BY ym;</code></pre>
+        <p><strong>패턴 2. 파일명·주문번호용으로 구분자 없는 날짜를 만든다.</strong></p>
+        <p>
+          백업 파일명이나 일련번호 앞자리에 <code>20261206</code> 같은 여덟 자리
+          날짜를 붙이는 경우다. 구분자가 없어도 자리수가 고정돼 있어 이름순 정렬이
+          날짜순과 일치한다. 다만 같은 날 만든 파일이 여러 개면 날짜만으로는 이름이
+          겹치므로, 뒤에 시각이나 일련번호를 붙여야 한다. 날짜 부분만으로 유일성을
+          보장하려 들면 같은 날 두 번째 파일이 첫 파일을 덮어쓴다.
+        </p>
+        <pre><code>-- MySQL
+SELECT DATE_FORMAT(NOW(), '%Y%m%d');            -- 20261206
+-- Oracle
+SELECT TO_CHAR(SYSDATE, 'YYYYMMDD') FROM DUAL;  -- 20261206
+-- PostgreSQL
+SELECT TO_CHAR(NOW(), 'YYYYMMDD');              -- 20261206
+-- SQL Server (스타일 112)
+SELECT CONVERT(char(8), GETDATE(), 112);        -- 20261206
+-- SQLite
+SELECT strftime('%Y%m%d', '2026-12-06 06:04:42');  -- 20261206</code></pre>
+        <p><strong>패턴 3. 한글 표기와 0 채우기 제거.</strong></p>
+        <p>
+          화면에 <code>2026년 12월 6일</code>처럼 보여줄 때는 고정 문자를 포맷 안에
+          넣는 방식이 DB마다 다르다. MySQL은 포맷 문자열에 한글을 그대로 적으면
+          되고, Oracle·PostgreSQL은 큰따옴표로 감싸야 포맷 문자로 읽히지 않는다.
+          일 앞의 0을 빼는 방법도 제각각이다. MySQL은 <code>%e</code>, Oracle과
+          PostgreSQL은 <code>FMDD</code>처럼 <code>FM</code>을 앞에 붙이고, SQL
+          Server <code>FORMAT</code>은 <code>d</code> 한 글자를 쓴다. 월도 같은
+          규칙이라 MySQL <code>%c</code>, <code>FMMM</code>,
+          <code>FORMAT</code>의 <code>M</code>이 0 없는 월이다.
+        </p>
+        <pre><code>-- MySQL
+SELECT DATE_FORMAT(NOW(), '%Y년 %c월 %e일');       -- 2026년 12월 6일
+-- Oracle (FM 한 번으로 뒤 전체 적용)
+SELECT TO_CHAR(SYSDATE, 'YYYY"년" FMMM"월" DD"일"') FROM DUAL;
+-- PostgreSQL (요소마다 FM)
+SELECT TO_CHAR(NOW(), 'YYYY"년" FMMM"월" FMDD"일"');
+-- SQL Server
+SELECT FORMAT(GETDATE(), 'yyyy년 M월 d일', 'ko-KR');  -- 2026년 12월 6일</code></pre>
+        <p>
+          주의할 점은 0을 뺀 문자열을 정렬 키로 쓰면 안 된다는 것이다.
+          <code>2026-9</code>와 <code>2026-12</code>를 문자열로 정렬하면
+          <code>1</code>이 <code>9</code>보다 앞에 와서 12월이 9월보다 먼저 나온다.
+          실제로 두 문자열을 정렬해 보면 <code>2026-12</code>가 앞에 오는 것을
+          확인할 수 있다. 표시용과 정렬용은 형식을 따로 가져가야 한다.
+        </p>
+
+        <h2>8. 함정 심화</h2>
+        <p>
+          <strong>12시간 표기에서 오전·오후가 사라진다.</strong> 3절에서 본
+          <code>HH</code> 문제의 확장이다. MySQL <code>%h</code>와
+          <code>%I</code>는 12시간제라 <code>%p</code>를 함께 찍지 않으면 06시와
+          18시가 구분되지 않는다. Oracle·PostgreSQL은 <code>HH12</code>에
+          <code>AM</code>을, SQL Server <code>FORMAT</code>은 소문자
+          <code>hh</code>에 <code>tt</code>를 붙인다. 로그나 기록용 문자열은
+          24시간제가 기본이고, 12시간제는 화면 표시에서만 쓴다.
+        </p>
+        <p>
+          <strong>대소문자 규칙이 DB마다 정반대인 자리가 있다.</strong> SQL Server
+          <code>FORMAT</code>은 <code>MM</code>이 월, <code>mm</code>이 분으로
+          대소문자가 뜻을 가른다. Oracle·PostgreSQL <code>TO_CHAR</code>는
+          <code>MM</code>이 월, <code>MI</code>가 분이고 소문자로 적어도 같은
+          뜻으로 읽힌다. MySQL은 <code>%m</code>이 월, <code>%i</code>가 분,
+          <code>%M</code>이 영문 월 이름이다. SQLite는 <code>%m</code>이 월,
+          <code>%M</code>이 분이라 MySQL과 <code>%M</code>의 뜻이 정반대다. 한
+          DB에서 쓰던 포맷을 다른 DB로 복사하는 순간 이 자리에서 조용히 틀어지므로,
+          옮길 때는 월·분·초 세 자리부터 대조한다.
+        </p>
+        <p>
+          <strong>NULL과 잘못된 날짜는 에러 없이 NULL이 된다.</strong> MySQL
+          <code>DATE_FORMAT</code>에 <code>NULL</code>이나 날짜로 읽을 수 없는
+          값을 넣으면 결과는 <code>NULL</code>이다. SQLite
+          <code>strftime('%Y-%m-%d', NULL)</code>도 <code>NULL</code>을 돌려주는
+          것을 직접 확인했다. 화면에 빈칸으로 나가는 정도면 다행이지만, 그룹 키로
+          쓰면 <code>NULL</code>끼리 한 줄로 묶여 정체 모를 집계 행이 생긴다. 빈
+          날짜가 섞일 수 있는 컬럼이면 <code>WHERE created_at IS NOT NULL</code>로
+          먼저 거르거나, 표시 자리에서 <code>COALESCE</code>로 기본 문자열을 정해
+          둔다.
+        </p>
+        <p>
+          <strong>주차 계산은 기준이 네 가지다.</strong> MySQL <code>%U</code>는
+          일요일 시작, <code>%u</code>는 월요일 시작 주차다. Oracle·PostgreSQL의
+          <code>IW</code>는 ISO 주차, <code>WW</code>는 1월 1일을 첫 주로 세는
+          방식이다. 같은 날짜라도 기준에 따라 주차 숫자가 달라지고, 연말·연초에는
+          주차의 연도가 달력 연도와 어긋나기도 한다. 주간 보고서를 만들 때는 어떤
+          기준인지 먼저 정하고, 연도와 주차를 함께 묶을 때는 ISO 기준이면 ISO
+          연도를 같이 써야 한다. 기준을 정하지 않고 포맷만 복사하면 연초에 한 주씩
+          밀린 보고서가 나온다.
+        </p>
+        <p>
+          <strong>시간대 변환과 포맷을 한 번에 하려 들면 헷갈린다.</strong> 저장된
+          값이 UTC인데 한국 시간으로 보여줘야 한다면, 변환을 먼저 하고 포맷은
+          마지막에 한다. MySQL은 <code>CONVERT_TZ</code>, PostgreSQL은
+          <code>AT TIME ZONE</code>, SQL Server 2016부터는
+          <code>AT TIME ZONE</code>으로 변환한다. SQLite에는 시간대 이름 변환이
+          없어 <code>datetime(t, '+9 hours')</code>처럼 직접 더하는데, 실제로
+          <code>2026-12-06 06:04:42</code>에 9시간을 더하면
+          <code>2026-12-06 15:04:42</code>가 되는 것을 확인했다. 서머타임이 있는
+          지역은 고정 시간 더하기로 처리하면 안 되고 시간대 이름 변환을 써야 한다.
+          한국은 서머타임이 없어 9시간 고정이 통하지만, 그 전제를 코드에 적어 두지
+          않으면 다른 지역 데이터가 섞일 때 틀어진다.
+        </p>
+
+        <h2>9. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>분에 월 포맷을 쓴다.</strong> MySQL에서
+            <code>'%Y-%m-%d %H:%m:%s'</code>로 적으면 분 자리에 월인
+            <code>12</code>가 찍힌다. 06시 04분이 <code>06:12:42</code>로 보이는데
+            그럴듯한 숫자라 눈으로 잡기 어렵다. 분은 MySQL <code>%i</code>,
+            Oracle·PostgreSQL <code>MI</code>, SQL Server <code>FORMAT</code>의
+            <code>mm</code>, SQLite <code>%M</code>이다.
+          </li>
+          <li>
+            <strong>조건절에서 컬럼을 포맷 함수로 감싼다.</strong>
+            <code>WHERE DATE_FORMAT(created_at, '%Y-%m') = '2026-12'</code>는
+            결과가 맞게 나오지만 인덱스를 타지 못해 행이 늘수록 느려진다. 시작
+            이상, 다음 달 시작 미만인 범위 조건으로 바꾼다.
+          </li>
+          <li>
+            <strong>0 없는 날짜 문자열로 정렬한다.</strong>
+            <code>2026-9-6</code> 같은 형식은 문자열 정렬에서 12월보다 뒤로
+            밀린다. 정렬과 그룹 키는 <code>2026-09-06</code>처럼 자리수를 채운
+            형식을 쓰고, 0 제거는 화면 표시에서만 한다.
+          </li>
+          <li>
+            <strong>12시간제에 오전·오후를 빼먹는다.</strong>
+            <code>HH</code>나 <code>%h</code>만 찍으면 오후 6시가 오전 6시와 같은
+            문자열이 된다. 기록용은 24시간제, 표시용 12시간제에는
+            <code>AM</code>·<code>%p</code>·<code>tt</code>를 반드시 붙인다.
+          </li>
+          <li>
+            <strong>서버 시간대를 확인하지 않고 포맷만 바꾼다.</strong> DB 서버가
+            UTC로 돌고 있으면 한국 시간보다 9시간 이른 문자열이 나온다. 자정
+            근처 데이터는 날짜까지 하루 밀려 월별 집계가 어긋난다. 저장 기준이
+            UTC인지 로컬인지 먼저 확인하고, 변환은 포맷 직전에 한 번만 한다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -234,8 +451,9 @@ SELECT CONVERT(char(7), created_at, 23) AS ym, COUNT(*) FROM post GROUP BY CONVE
           </li>
           <li>
             <strong>Oracle·PostgreSQL은 <code>MM</code>이 월, <code>MI</code>가 분이다.</strong>
-            소문자로 쓰면 다른 의미가 되거나 에러가 난다. <code>mm</code>은 분으로 읽히는 자리라 특히
-            조심한다.
+            소문자 <code>mm</code>으로 적어도 월로 읽힌다. 분을 뜻하는
+            <code>mm</code>은 SQL Server <code>FORMAT</code>의 규칙이라, 두 DB의
+            포맷을 오가며 복사할 때 특히 조심한다.
           </li>
           <li>
             <strong>컬럼을 함수로 감싸면 인덱스를 못 탄다.</strong>
@@ -250,6 +468,56 @@ WHERE created_at >= '2026-12-06 00:00:00'
           서버 시간대가 UTC면 한국 시간과 9시간 차이가 난다. 저장은 UTC로 하고, 화면에 보여줄 때만
           포맷 함수로 바꾸는 편이 안전하다.
         </p>
+
+
+        <h2>FAQ</h2>
+        <p>
+          <strong>Q. 날짜만 뽑을 때는 포맷 함수와 DATE() 중 무엇이 나은가?</strong><br />
+          MySQL <code>DATE(created_at)</code>는 날짜 값으로 돌려줘서 이후 비교와
+          계산이 쉽고, <code>DATE_FORMAT(created_at, '%Y-%m-%d')</code>는 문자열로
+          돌려줘서 표시와 그룹 키에 바로 쓴다. 둘 다 조건절에서 컬럼에 씌우면
+          인덱스를 타지 못하는 점은 같다. 조건은 범위, 표시는 포맷, 계산은 날짜
+          값으로 나눠 쓴다.
+        </p>
+        <p>
+          <strong>Q. ISO 형식의 T가 들어간 문자열은 어떻게 만드나?</strong><br />
+          <code>2026-12-06T06:04:42</code> 형태는 포맷 안에 <code>T</code>를 고정
+          문자로 넣으면 된다. MySQL은 <code>'%Y-%m-%dT%H:%i:%s'</code>,
+          Oracle·PostgreSQL은 <code>'YYYY-MM-DD"T"HH24:MI:SS'</code>로 적는다. SQL
+          Server는 스타일 126이 이 형식을 바로 돌려준다. 시간대까지 붙여야 하면
+          뒤에 <code>+09:00</code> 같은 오프셋을 명시하는데, 저장 기준이 UTC면
+          <code>Z</code>를 붙이는 쪽이 맞다.
+        </p>
+        <p>
+          <strong>Q. 요일을 한글로 찍을 수 있나?</strong><br />
+          DB의 언어 설정에 따라 달라진다. MySQL <code>%W</code>는
+          <code>lc_time_names</code> 설정에 따라 요일 이름이 바뀌고, Oracle
+          <code>DAY</code>는 세션 언어 설정을 따른다. PostgreSQL
+          <code>Day</code>는 기본이 영문이고 <code>TMDay</code>처럼
+          <code>TM</code>을 붙여야 <code>lc_time</code> 설정을 따른다. 설정이
+          영문이면 <code>Sunday</code>로 나온다. 환경마다 결과가 달라지는
+          것을 피하려면 요일 숫자를 뽑아 애플리케이션에서 한글로 바꾸는 편이
+          확실하다. SQLite <code>strftime('%w', '2026-12-06')</code>은 일요일을
+          뜻하는 <code>0</code>을 돌려주는 것을 확인했다.
+        </p>
+        <p>
+          <strong>Q. 밀리초까지 찍으려면 어떻게 하나?</strong><br />
+          MySQL은 <code>%f</code>가 마이크로초 여섯 자리, Oracle과 PostgreSQL은
+          <code>FF3</code>가 밀리초 세 자리, SQL Server <code>FORMAT</code>은
+          <code>fff</code>, <code>CONVERT</code> 스타일 121이 밀리초까지 포함한다.
+          컬럼 타입이 초까지만 저장하는 타입이면 포맷을 붙여도 0만 나온다. 저장
+          정밀도를 먼저 확인한다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>월·분·초 포맷 문자를 DB 기준으로 대조했는가. MySQL 분은 <code>%i</code>, TO_CHAR 분은 <code>MI</code>, FORMAT 분은 <code>mm</code>, SQLite 분은 <code>%M</code>이다.</li>
+          <li>24시간제가 필요한 자리에 <code>HH24</code>·<code>%H</code>·<code>HH</code>(FORMAT)를 썼는가.</li>
+          <li>조건절은 포맷 함수 대신 시작 이상, 다음 구간 미만인 범위 조건인가.</li>
+          <li>그룹 키와 정렬 키는 자리수를 채운 형식인가. 0 제거는 표시에서만 했는가.</li>
+          <li>저장 시간대(UTC/로컬)를 확인하고, 변환은 포맷 직전에 한 번만 했는가.</li>
+          <li>NULL 날짜가 섞이면 그룹 키에 NULL 행이 생기지 않게 걸렀는가.</li>
+        </ul>
 
         <div class="related">
           <h2>관련 글</h2>
