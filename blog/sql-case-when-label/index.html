@@ -47,7 +47,7 @@
         "description": "Y/N·1/2 같은 코드값을 CASE WHEN으로 한글 라벨로 바꿔 조회하는 방법과 집계·정렬 응용.",
         "inLanguage": "ko",
         "datePublished": "2026-12-07",
-        "dateModified": "2026-12-07",
+        "dateModified": "2026-12-21",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/sql-case-when-label/"
@@ -94,7 +94,7 @@
           DB에는 Y/N, 1/2 같은 코드만 들어 있다. 화면에 '사용 중'·'접수'로 보여주려면
           CASE WHEN으로 조회할 때 바꾼다. 코드 테이블을 만들지 않고 바로 쓸 수 있다.
         </p>
-        <p class="meta-line">2026-12-07 · 까치머리</p>
+        <p class="meta-line">2026-12-07 · Updated 2026-12-21 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -197,6 +197,182 @@ ORDER BY CASE WHEN status = 1 THEN 0
           </table>
         </div>
 
+        <h2>4. 방법 선택 가이드 — CASE로 충분한 경우와 아닌 경우</h2>
+        <p>
+          코드값을 라벨로 바꾸는 길이 CASE 하나만 있는 건 아니다. 라벨이 몇 개인지,
+          얼마나 자주 바뀌는지, 같은 변환을 몇 군데에서 쓰는지에 따라 맞는 방법이 갈린다.
+          무조건 CASE로 밀어붙이면 쿼리마다 같은 변환이 복사돼서, 라벨 하나 바꿀 때
+          전부 찾아 고쳐야 하는 상태가 된다.
+        </p>
+        <ul>
+          <li>
+            <strong>값 하나와 정확히 비교할 때는 짧은 형태.</strong>
+            <code>CASE status WHEN 1 THEN '접수' ...</code>처럼 쓰면 컬럼명을 한 번만 적어서
+            읽기 쉽다. 코드가 3~5개 안팎이고 그 쿼리에서만 쓰는 변환이면 이걸로 충분하다.
+          </li>
+          <li>
+            <strong>범위·복합 조건은 긴 형태.</strong> 나이 구간, 금액 구간처럼
+            <code>&gt;=</code> 비교가 필요하거나 두 컬럼을 함께 봐야 하면
+            <code>CASE WHEN age &gt;= 60 THEN ...</code>처럼 조건을 직접 쓰는 긴 형태만 된다.
+            짧은 형태는 등호 비교 전용이라 범위 조건을 넣을 수 없다.
+          </li>
+          <li>
+            <strong>라벨이 많거나 자주 바뀌면 코드 테이블 JOIN.</strong> 상태 코드가
+            열 개를 넘거나, 운영 중에 라벨 문구를 바꿔야 하거나, 여러 쿼리가 같은 변환을
+            공유하면 코드 테이블을 만들어 JOIN하는 편이 낫다. 라벨 수정이 테이블 한 행
+            수정으로 끝나고, 코드가 새로 생겨도 쿼리를 고치지 않는다. 반대로 코드가
+            두세 개뿐인데 테이블부터 만들면 조회할 때마다 JOIN이 하나씩 붙는 부담만 는다.
+          </li>
+          <li>
+            <strong>화면 표시 전용이면 앱 쪽 매핑도 후보.</strong> 다국어 표시가 필요하거나
+            라벨이 화면마다 다르면 DB에서 바꾸지 말고 코드값 그대로 받아 앱에서 바꾸는
+            편이 낫다. 다만 엑셀 다운로드나 관리자 통계처럼 SQL 결과를 그대로 쓰는
+            곳에서는 조회할 때 바꿔두는 쪽이 손이 덜 간다.
+          </li>
+        </ul>
+        <p>
+          DB마다 있는 축약 함수도 있다. MySQL의 <code>IF(use_yn = 'Y', '사용 중', '미사용')</code>,
+          Oracle의 <code>DECODE</code> 같은 것들이다. 짧게 쓰이지만 특정 DB에서만 동작해서,
+          다른 DB로 옮길 일이 있으면 표준 문법인 CASE로 써두는 쪽이 안전하다.
+          조건이 둘을 넘어가면 축약 함수보다 CASE가 읽기도 쉽다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+
+        <h3>패턴 1. 구간 분류 — 나이·금액을 구간 라벨로</h3>
+        <p>
+          통계 화면에서 제일 자주 나오는 형태다. 긴 형태에 범위 조건을 위에서부터
+          좁은 구간 순으로 적는다. CASE는 조건에 맞는 첫 번째 THEN에서 멈추므로,
+          큰 구간부터 적어야 68세가 '20~30대'로 새지 않는다.
+        </p>
+
+        <pre><code>SELECT name, age,
+  CASE WHEN age &gt;= 60 THEN '60대 이상'
+       WHEN age &gt;= 40 THEN '40~50대'
+       WHEN age &gt;= 20 THEN '20~30대'
+       ELSE '10대 이하'
+  END AS age_label
+FROM users;
+
+-- kim 25 20~30대 / lee 47 40~50대 / park 68 60대 이상 / choi 15 10대 이하</code></pre>
+
+        <p>
+          구간 경계값이 어느 쪽에 들어가는지도 정해둔다. 위 쿼리에서 60세는
+          '60대 이상', 40세는 '40~50대'다. <code>&gt;=</code>와 <code>&gt;</code>를
+          섞어 쓰면 경계값 한 살이 엉뚱한 구간으로 가는데, 합계는 맞아서 눈치채기 어렵다.
+        </p>
+
+        <h3>패턴 2. 조건부 집계 — 상태별 건수와 금액을 한 행으로</h3>
+        <p>
+          3절의 건수 세기를 금액까지 넓힌 형태다. 대시보드 상단 숫자처럼
+          "접수 몇 건, 완료 몇 건, 완료 금액 얼마"를 한 번의 조회로 뽑을 때 쓴다.
+          행을 상태별로 나누는 GROUP BY와 달리 결과가 항상 한 행이라 화면에 붙이기 쉽다.
+        </p>
+
+        <pre><code>SELECT
+  COUNT(CASE WHEN status = 1 THEN 1 END) AS 접수건수,
+  COUNT(CASE WHEN status = 3 THEN 1 END) AS 완료건수,
+  SUM(CASE WHEN status = 3 THEN amount ELSE 0 END) AS 완료금액
+FROM tickets;
+
+-- 접수건수 2 / 완료건수 2 / 완료금액 37000</code></pre>
+
+        <p>
+          여기서 COUNT와 SUM의 ELSE 처리가 다르다는 점이 중요하다. COUNT는 NULL을
+          세지 않으므로 <code>ELSE</code>를 빼서 안 맞는 행을 NULL로 만들어야 한다.
+          <code>COUNT(CASE WHEN status = 1 THEN 1 ELSE 0 END)</code>으로 쓰면
+          0도 값이라 전부 세어져서 전체 행 수가 나온다. 반대로 SUM은 ELSE 0이 있어야
+          안 맞는 행이 합계에 영향을 주지 않고, 맞는 행이 하나도 없을 때 NULL 대신
+          0이 나온다.
+        </p>
+
+        <h3>패턴 3. UPDATE에서 한 번에 바꾸기</h3>
+        <p>
+          CASE는 SELECT 전용이 아니다. 조건마다 다른 값을 넣는 일괄 수정에서도 쓴다.
+          재고 없는 상품은 그대로 두고, 고가 상품은 10%, 나머지는 5% 할인하는 식이다.
+          조건별로 UPDATE를 세 번 돌리면 두 번째 실행이 첫 번째 결과를 다시 할인하는
+          사고가 나는데, 한 문장으로 쓰면 각 행이 한 번만 평가된다.
+        </p>
+
+        <pre><code>UPDATE products
+SET price = CASE WHEN stock = 0 THEN price
+                 WHEN price &gt;= 100000 THEN CAST(price * 0.9 AS INT)
+                 ELSE CAST(price * 0.95 AS INT)
+            END;
+
+-- a 5000→4750 / b 30000→30000(재고 없음) / c 120000→108000</code></pre>
+
+        <p>
+          ELSE를 빼면 어느 조건에도 안 맞는 행은 NULL이 들어가 버린다. UPDATE에서는
+          ELSE에 원래 값을 적어 "해당 없으면 그대로"를 명시하는 습관이 안전하다.
+          실행 전에 같은 CASE를 SELECT로 먼저 돌려 바뀔 값을 눈으로 확인하는 것도
+          같이 해두면 좋다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <ul>
+          <li>
+            <strong>순서가 곧 로직이다.</strong> CASE는 위에서부터 검사해서 처음 맞는
+            조건에서 멈춘다. <code>WHEN age &gt;= 20 THEN '성인'</code>을
+            <code>WHEN age &gt;= 60 THEN '60대 이상'</code>보다 위에 적으면 68세도
+            '성인'에서 멈춰 아래 조건은 영원히 도달하지 않는다. 넓은 조건은 아래,
+            좁은 조건은 위가 원칙이다.
+          </li>
+          <li>
+            <strong>NULL은 짧은 형태로 못 잡는다.</strong>
+            <code>CASE use_yn WHEN NULL THEN '미입력'</code>은 동작하지 않는다.
+            NULL과의 등호 비교는 참이 되지 않기 때문이다. 실제로 실행하면 NULL인 행도
+            ELSE로 떨어진다. NULL을 따로 표시하려면 긴 형태에서
+            <code>WHEN use_yn IS NULL THEN '미입력'</code>으로 적어야 한다.
+          </li>
+          <li>
+            <strong>라벨 별칭은 WHERE에서 못 쓴다.</strong>
+            <code>WHERE status_label = '접수'</code>처럼 SELECT에서 만든 별칭을
+            같은 쿼리의 WHERE에 쓰면 오류가 난다. WHERE가 SELECT보다 먼저 실행되기
+            때문이다. 조건은 원래 코드값(<code>status = 1</code>)으로 걸거나,
+            쿼리를 한 겹 감싸서 바깥에서 거른다. GROUP BY와 ORDER BY에서는 별칭을
+            쓸 수 있는 DB가 많지만, 이것도 DB마다 달라서 이식할 때는 확인이 필요하다.
+          </li>
+          <li>
+            <strong>THEN 타입이 섞이면 DB가 임의로 맞춘다.</strong> 한쪽은 문자열,
+            다른 쪽은 숫자로 쓰면 어떤 DB는 오류를 내고, 어떤 DB는 문자열을 숫자로
+            바꿔 '접수'가 0이 되는 식으로 조용히 망가진다. 라벨이면 전부 문자열,
+            집계면 전부 숫자로 맞추고, NULL만 예외로 둔다.
+          </li>
+          <li>
+            <strong>중첩 CASE는 두 단계까지만.</strong> CASE 안에 CASE를 넣으면
+            조건 조합을 표현할 수는 있지만, 세 단계부터는 읽는 사람이 경우의 수를
+            머릿속으로 펼쳐야 한다. 그 지점에서는 조건을 AND로 합쳐 긴 형태 한 층으로
+            펴거나, 코드 테이블 JOIN으로 옮기는 편이 낫다.
+          </li>
+        </ul>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>ELSE를 빼고 빈칸을 버그로 오해하기.</strong> 예상 밖 코드나 NULL이
+            들어오면 결과는 NULL이다. 화면 빈칸을 보면 데이터부터 의심하기 전에
+            ELSE가 있는지 확인한다.
+          </li>
+          <li>
+            <strong>COUNT 집계에 ELSE 0 넣기.</strong> 0도 값이라 전부 세어진다.
+            COUNT는 ELSE를 빼고, SUM은 ELSE 0을 넣는다고 외워두면 된다.
+          </li>
+          <li>
+            <strong>구간 조건을 좁은 쪽부터 적지 않기.</strong> 넓은 조건이 위에 있으면
+            아래 조건은 죽은 코드가 된다. 오류도 안 나서 통계가 틀어진 뒤에야 알게 된다.
+          </li>
+          <li>
+            <strong>문자 코드에 따옴표 빼기.</strong> <code>WHEN use_yn = Y</code>라고
+            쓰면 Y를 컬럼명으로 읽어 오류가 나거나, 같은 이름 컬럼이 있으면 조용히
+            다른 비교를 한다. 문자 코드는 <code>'Y'</code>로 감싼다.
+          </li>
+          <li>
+            <strong>같은 변환을 쿼리마다 복사하기.</strong> 라벨 문구가 바뀔 때 복사본을
+            전부 찾아야 한다. 세 군데를 넘어가면 코드 테이블이나 공통 뷰로 빼는 시점이다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -214,6 +390,45 @@ ORDER BY CASE WHEN status = 1 THEN 0
             조건은 코드값 그대로 비교하는 편이 낫다. 라벨로 바꾸는 일은 조회할 때(SELECT절)
             하고, 조건은 원래 코드로 건다.
           </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>Q. CASE WHEN을 WHERE 절에도 쓸 수 있나요?</h3>
+        <p>
+          문법으로는 된다. 다만 컬럼에 CASE를 씌운 조건은 인덱스를 타기 어려워서,
+          자주 거는 조건은 코드값 그대로 비교하는 편이 낫다. 정렬 순서나 표시 라벨처럼
+          인덱스와 무관한 곳에서 쓰는 게 CASE의 자리다.
+        </p>
+        <h3>Q. 코드가 새로 추가되면 어떻게 되나요?</h3>
+        <p>
+          ELSE가 있으면 새 코드는 '기타' 같은 값으로 묶여 나온다. 화면이 깨지지는 않지만
+          새 코드가 생긴 사실도 숨겨진다. 운영 중 코드가 늘어나는 테이블이면 ELSE 값을
+          눈에 띄게 두거나, 코드 테이블 JOIN으로 옮겨 새 코드가 빈 라벨로 드러나게
+          하는 편이 관리하기 쉽다.
+        </p>
+        <h3>Q. 상태별 건수는 GROUP BY와 무엇이 다른가요?</h3>
+        <p>
+          GROUP BY는 상태마다 행이 하나씩 나오고, 조건부 집계는 상태별 숫자가 열로
+          나란히 한 행에 나온다. 목록 화면은 GROUP BY, 대시보드 상단 숫자처럼 고정된
+          칸에 채우는 값은 조건부 집계가 맞다. 건수가 0인 상태도 칸이 유지된다는 점도
+          조건부 집계 쪽 장점이다.
+        </p>
+        <h3>Q. 라벨로 그룹핑해서 셀 수도 있나요?</h3>
+        <p>
+          된다. SELECT에서 만든 라벨을 GROUP BY에 넣으면 구간별·상태별 건수를 셀 수 있다.
+          다만 라벨 문자열로 묶으므로, 서로 다른 코드가 같은 라벨을 받으면 한 그룹으로
+          합쳐진다. 의도한 합산인지 확인하고 쓴다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>ELSE가 있는가 — 예상 밖 코드와 NULL이 빈칸으로 새지 않는가</li>
+          <li>구간 조건은 좁은 쪽이 위에 있는가</li>
+          <li>NULL을 따로 표시한다면 IS NULL로 적었는가</li>
+          <li>COUNT 집계에는 ELSE를 빼고, SUM 집계에는 ELSE 0을 넣었는가</li>
+          <li>THEN 값들의 타입이 전부 같은가</li>
+          <li>WHERE 조건은 라벨 별칭 대신 원래 코드값으로 걸었는가</li>
+          <li>같은 변환이 세 군데를 넘으면 코드 테이블로 뺄지 검토했는가</li>
         </ul>
 
         <div class="related">
