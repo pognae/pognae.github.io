@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지</title>
+    <meta
+      name="description"
+      content="GROUP BY는 같은 값끼리 행을 묶어 COUNT·SUM·AVG로 집계한다. 상태별 건수, HAVING과 WHERE의 차이, 0건 고객까지 보여주는 LEFT JOIN, 중복 찾기와 합계가 부풀어 오르는 함정까지 정리했다."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-group-by/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지" />
+    <meta
+      property="og:description"
+      content="같은 값끼리 묶어 건수와 합계를 구하는 GROUP BY. HAVING, 0건 포함, 중복 찾기와 집계 함정까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-group-by/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL GROUP BY로 상태별·고객별 건수와 합계 구하기" />
+    <meta property="article:published_time" content="2026-12-22" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL GROUP BY로 상태별·고객별 건수와 합계 구하기" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지",
+        "description": "같은 값끼리 행을 묶어 COUNT·SUM·AVG로 집계하는 GROUP BY와 HAVING, 0건 포함 조회, 중복 찾기와 집계 함정.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-22",
+        "dateModified": "2026-12-22",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-group-by/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL GROUP BY로 상태별·고객별 건수와 합계 구하기",
+            "item": "https://monopoint.app/blog/sql-group-by/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지</h1>
+        <p class="lead">
+          주문 목록을 상태별로 세거나 고객별 매출 합계를 구할 때 쓰는 게 GROUP BY다.
+          같은 값끼리 행을 한 그룹으로 묶고, 그룹마다 COUNT·SUM·AVG를 계산한다.
+        </p>
+        <p class="meta-line">2026-12-22 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <p>
+          통계 화면을 만들다 보면 "상태별로 몇 건인지", "고객별로 얼마를 샀는지" 같은
+          질문이 계속 나온다. 행을 하나씩 읽어서 앱에서 세는 방법도 있지만, 데이터가
+          늘면 느려지고 코드도 길어진다. GROUP BY는 이 묶기와 세기를 DB 안에서 끝내는
+          문법이다. 아래 예제는 주문 테이블 orders에 고객 customer, 상태 status,
+          금액 amount, 주문일 ordered_at이 들어 있다고 보고 쓴다. 주문은 모두 8건,
+          완료 4건·접수 3건·취소 1건이다.
+        </p>
+
+        <h2>1. 기본 — 상태별 건수와 금액</h2>
+        <p>
+          GROUP BY 뒤에 묶을 기준 컬럼을 적는다. SELECT에는 그 기준 컬럼과 집계 함수
+          결과만 올 수 있다. 그룹 하나가 결과 한 행이 된다.
+        </p>
+
+        <pre><code>SELECT status,
+  COUNT(*) AS 건수,
+  SUM(amount) AS 금액
+FROM orders
+GROUP BY status
+ORDER BY 건수 DESC, status;
+
+-- 완료 4건 80000 / 접수 3건 25000 / 취소 1건 99000</code></pre>
+
+        <p>
+          취소 1건이 99,000원으로 제일 큰 금액이라는 점이 눈에 띈다. 상태별 합계를
+          그대로 매출로 읽으면 취소 금액까지 섞인다. 그래서 실무에서는 집계 전에
+          <code>WHERE status = '완료'</code>처럼 셀 행부터 골라내는 일이 많다.
+          어떤 행을 셀지 정하는 일과, 묶은 뒤에 거르는 일은 서로 다른 단계다.
+        </p>
+        <p>
+          기준 컬럼을 두 개 적으면 조합마다 한 행이 나온다. 예를 들어
+          <code>GROUP BY customer, status</code>는 고객과 상태 조합별 건수를 준다.
+          기준을 늘릴수록 행은 잘게 쪼개지고, 기준을 줄일수록 크게 뭉친다.
+          통계 화면의 "무엇별로 볼 것인가"가 곧 GROUP BY 목록이다.
+        </p>
+
+        <h2>2. WHERE와 HAVING — 거르는 시점이 다르다</h2>
+        <p>
+          WHERE는 묶기 전에 행을 거르고, HAVING은 묶은 뒤 그룹을 거른다.
+          "완료 주문만 대상으로, 합계 2만 원 이상인 고객"은 두 조건이 각각 다른
+          단계에 들어간다.
+        </p>
+
+        <pre><code>SELECT customer,
+  COUNT(*) AS 주문수,
+  SUM(amount) AS 합계
+FROM orders
+WHERE status = '완료'          -- 묶기 전: 완료 행만 남긴다
+GROUP BY customer
+HAVING SUM(amount) &gt;= 20000   -- 묶은 뒤: 합계가 작은 그룹을 뺀다
+ORDER BY 합계 DESC;
+
+-- kim 2건 45000 / park 1건 30000  (lee 1건 5000은 제외)</code></pre>
+
+        <p>
+          집계 결과를 WHERE에 쓰면 오류가 난다. WHERE가 실행될 때는 아직 그룹이
+          만들어지지 않아서 합계라는 값 자체가 없기 때문이다. 반대로 일반 컬럼
+          조건을 HAVING에 넣는 건 문법상 되는 DB도 있지만, 묶기 전에 거를 수 있는
+          행을 굳이 다 묶은 뒤에 거르는 셈이라 느리고 읽기도 헷갈린다. 행 조건은
+          WHERE, 집계 조건은 HAVING으로 나눠 적는 습관이 안전하다.
+        </p>
+        <p>
+          실행 순서를 한 줄로 외워두면 헷갈림이 줄어든다. FROM에서 행을 모으고,
+          WHERE로 거르고, GROUP BY로 묶고, HAVING으로 그룹을 거르고, SELECT로
+          보여줄 값을 만들고, 마지막에 ORDER BY로 정렬한다. SELECT에서 만든 별칭을
+          WHERE에서 못 쓰는 것도 이 순서 때문이다. ORDER BY에서는 별칭을 쓸 수
+          있는데, 정렬이 SELECT 뒤에 오기 때문이다.
+        </p>
+
+        <h2>3. 집계 함수 — COUNT·SUM·AVG·MAX·MIN</h2>
+        <p>
+          GROUP BY와 짝을 이루는 집계 함수는 다섯 개면 대부분 해결된다. 다만 NULL을
+          다루는 방식이 함수마다 달라서, 같은 데이터에서도 결과가 갈린다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">함수</th>
+                <th scope="col">하는 일</th>
+                <th scope="col">NULL 처리</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>COUNT(*)</code></td>
+                <td>그룹의 행 수</td>
+                <td>NULL인 행도 센다</td>
+              </tr>
+              <tr>
+                <td><code>COUNT(컬럼)</code></td>
+                <td>컬럼에 값이 있는 행 수</td>
+                <td>NULL은 세지 않는다</td>
+              </tr>
+              <tr>
+                <td><code>COUNT(DISTINCT 컬럼)</code></td>
+                <td>중복을 뺀 값의 종류 수</td>
+                <td>NULL은 세지 않는다</td>
+              </tr>
+              <tr>
+                <td><code>SUM(컬럼)</code></td>
+                <td>합계</td>
+                <td>NULL은 건너뛰고, 전부 NULL이면 NULL</td>
+              </tr>
+              <tr>
+                <td><code>AVG(컬럼)</code></td>
+                <td>평균</td>
+                <td>NULL은 분자·분모 모두에서 제외</td>
+              </tr>
+              <tr>
+                <td><code>MAX·MIN(컬럼)</code></td>
+                <td>가장 큰 값·작은 값</td>
+                <td>NULL은 건너뛴다</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code>SELECT COUNT(*) AS 전체,
+  COUNT(customer) AS 고객있음,
+  COUNT(DISTINCT customer) AS 고객종류
+FROM orders;
+
+-- 전체 8 / 고객있음 7 / 고객종류 3  (고객이 NULL인 주문 1건)</code></pre>
+
+        <p>
+          AVG의 NULL 제외는 평균을 조용히 바꾼다. 값이 10, NULL, 20인 세 행의 평균은
+          30을 3으로 나눈 10이 아니라, NULL을 뺀 30 나누기 2인 15다. "미입력은 0으로
+          치고 평균"이 필요하면 <code>AVG(COALESCE(amount, 0))</code>처럼 NULL을
+          먼저 0으로 바꿔야 한다. 어느 쪽이 맞는지는 화면이 보여주려는 숫자의
+          정의에 달렸다.
+        </p>
+
+        <h2>4. 방법 선택 가이드 — GROUP BY가 맞는 경우와 아닌 경우</h2>
+        <p>
+          묶어서 세는 길이 GROUP BY 하나만 있는 건 아니다. 결과 모양이 행으로
+          늘어나는지, 열로 나란한지, 원본 행을 그대로 유지해야 하는지에 따라
+          맞는 방법이 갈린다.
+        </p>
+        <ul>
+          <li>
+            <strong>그룹마다 한 행이면 GROUP BY.</strong> 상태별 건수, 고객별 합계처럼
+            그룹 수가 데이터에 따라 늘고 주는 통계는 GROUP BY가 정답이다.
+            새 상태가 생겨도 쿼리를 고치지 않아도 행이 하나 더 나온다.
+          </li>
+          <li>
+            <strong>중복만 빼면 DISTINCT.</strong> "주문한 고객 목록"처럼 값 종류만
+            필요하고 건수·합계가 없으면 <code>SELECT DISTINCT customer</code>가
+            짧다. 반대로 종류와 함께 건수도 필요해지는 순간 GROUP BY로 넘어간다.
+          </li>
+          <li>
+            <strong>고정된 칸을 채우면 조건부 집계.</strong> 대시보드 상단처럼
+            완료·접수·취소 숫자가 열로 나란히 한 행에 나와야 하면
+            <code>COUNT(CASE WHEN status = '완료' THEN 1 END)</code> 형태가 맞다.
+            건수가 0인 상태도 칸이 사라지지 않는다는 장점이 있다.
+          </li>
+          <li>
+            <strong>원본 행에 그룹 값을 붙이면 서브쿼리나 윈도우 함수.</strong>
+            주문 목록을 그대로 보여주면서 각 행 옆에 "이 고객의 총 주문수"를 붙이는
+            건 GROUP BY만으로는 안 된다. GROUP BY는 행을 그룹 수만큼 줄여버리기
+            때문이다. 이럴 때는 집계 결과를 JOIN으로 다시 붙이거나, DB가 지원하면
+            <code>COUNT(*) OVER (PARTITION BY customer)</code> 같은 윈도우 함수를 쓴다.
+          </li>
+        </ul>
+        <p>
+          판단 기준은 결과 행 수다. 그룹 수만큼만 나오면 GROUP BY, 원본 행 수가
+          유지되면 JOIN이나 윈도우 함수, 항상 한 행이면 조건부 집계다. 이 셋을
+          섞어 쓰면 쿼리가 길어지기 전에 멈춰서 다시 고르는 편이 낫다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+
+        <h3>패턴 1. 0건 고객까지 — LEFT JOIN과 COUNT(컬럼)</h3>
+        <p>
+          orders만 GROUP BY하면 주문이 없는 고객은 결과에 아예 안 나온다.
+          고객 목록이 기준이면 customers를 왼쪽에 두고 LEFT JOIN한 뒤 묶는다.
+          이때 세는 방식이 중요하다.
+        </p>
+
+        <pre><code>SELECT c.name,
+  COUNT(o.id) AS 주문수,
+  COALESCE(SUM(o.amount), 0) AS 합계
+FROM customers c
+LEFT JOIN orders o
+  ON o.customer = c.name
+ AND o.status = '완료'
+GROUP BY c.name
+ORDER BY 합계 DESC, c.name;
+
+-- kim 2건 45000 / park 1건 30000 / lee 1건 5000 / choi 0건 0</code></pre>
+
+        <p>
+          <code>COUNT(*)</code>로 세면 주문 없는 choi도 1건으로 나온다. LEFT JOIN이
+          만든 NULL 행 한 줄을 세어버리기 때문이다. <code>COUNT(o.id)</code>는
+          NULL을 세지 않아서 0이 된다. SUM도 맞는 행이 없으면 NULL이라
+          <code>COALESCE(..., 0)</code>으로 감싸 0으로 보여준다. 완료 조건을
+          조건을 ON에 넣은 것도 포인트다. WHERE에 넣으면 주문 없는 고객의
+          NULL 행이 걸러져서 LEFT JOIN이 사실상 INNER JOIN이 된다.
+        </p>
+
+        <h3>패턴 2. 월별 집계 — 날짜를 잘라서 묶기</h3>
+        <p>
+          월별 매출은 주문일에서 연-월 부분만 잘라 그 값으로 묶는다. 날짜를
+          문자열로 자르는 법은 DB마다 다르지만, 묶는 원리는 같다.
+        </p>
+
+        <pre><code>-- SQLite 기준. MySQL은 DATE_FORMAT(ordered_at, '%Y-%m'),
+-- PostgreSQL·Oracle은 TO_CHAR(ordered_at, 'YYYY-MM')
+SELECT substr(ordered_at, 1, 7) AS 월,
+  COUNT(*) AS 건수,
+  SUM(amount) AS 금액
+FROM orders
+WHERE status = '완료'
+GROUP BY substr(ordered_at, 1, 7)
+ORDER BY 월;
+
+-- 2026-11 1건 20000 / 2026-12 3건 60000</code></pre>
+
+        <p>
+          주문이 없는 달은 행 자체가 안 나온다. 그래프에서 빈 달을 0으로 보여줘야
+          하면 달 목록을 따로 만들어 LEFT JOIN하는 패턴 1의 방식이 필요하다.
+          또 날짜 컬럼에 함수를 씌운 조건은 인덱스를 타기 어려우니, 기간으로 거를
+          때는 <code>ordered_at &gt;= '2026-12-01'</code>처럼 컬럼 그대로 비교하고,
+          자르기는 묶을 때만 쓰는 편이 낫다.
+        </p>
+
+        <h3>패턴 3. 중복 찾기 — HAVING COUNT(*) &gt; 1</h3>
+        <p>
+          같은 이메일로 가입한 계정이 있는지 찾을 때도 GROUP BY를 쓴다. 이메일별로
+          묶고, 두 건 이상인 그룹만 남긴다.
+        </p>
+
+        <pre><code>SELECT email, COUNT(*) AS 중복수
+FROM users
+WHERE email IS NOT NULL
+GROUP BY email
+HAVING COUNT(*) &gt; 1;
+
+-- a@test.com 2건</code></pre>
+
+        <p>
+          <code>WHERE email IS NOT NULL</code>을 빼면 이메일이 NULL인 계정들이 한
+          그룹으로 묶여 "중복"으로 잡힌다. 실제로 실행해보면 NULL 그룹이 2건으로
+          나온다. GROUP BY에서는 NULL끼리 같은 그룹으로 취급되기 때문이다.
+          미입력끼리는 중복이 아니므로, 중복 검사에서는 NULL을 먼저 빼는 게 맞다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <ul>
+          <li>
+            <strong>SELECT에 그룹에 없는 컬럼을 넣기.</strong>
+            <code>SELECT customer, status, COUNT(*) FROM orders GROUP BY customer</code>에서
+            status는 그룹 안에서 여러 값이라 어느 걸 보여줄지 정해지지 않는다.
+            MySQL의 ONLY_FULL_GROUP_BY 모드나 PostgreSQL·Oracle은 오류를 내지만,
+            SQLite나 설정을 끈 MySQL은 그룹의 임의의 한 행 값을 조용히 보여준다.
+            실행할 때마다 다른 값이 나올 수 있는 쿼리라, 오류가 안 나는 쪽이 더
+            위험하다. 보여줄 컬럼은 GROUP BY 목록에 넣거나 집계 함수로 감싼다.
+          </li>
+          <li>
+            <strong>JOIN한 뒤 합계가 부풀어 오르기.</strong> 주문 1건에 상품이
+            2줄 붙은 order_items와 JOIN하면 주문 행이 상품 줄 수만큼 복제된다.
+            kim의 완료 주문 2건(20,000원·25,000원)은 상품 줄이 3줄이라, JOIN 뒤
+            <code>SUM(o.amount)</code>를 하면 65,000원이 나온다. 실제 합계
+            45,000원과 다르다. 1:N JOIN 뒤에는 큰 쪽 테이블의 금액을 그대로
+            합산하면 안 된다. 먼저 주문 단위로 집계한 서브쿼리를 만들어 JOIN하거나,
+            합산 대상을 상품 줄 쪽 금액으로 바꾼다.
+          </li>
+          <li>
+            <strong>NULL 그룹이 따로 생기기.</strong> 패턴 3에서 봤듯 NULL인 행들은
+            하나의 그룹으로 묶인다. 고객이 NULL인 주문이 있으면 고객별 통계 맨 위에
+            빈 이름 그룹이 하나 생긴다. 비회원 주문으로 보여줄지, 제외할지,
+            '미지정'으로 바꿔 묶을지 정해둔다. 바꿔 묶으려면
+            <code>GROUP BY COALESCE(customer, '미지정')</code>처럼 SELECT와
+            GROUP BY 양쪽에 같은 식을 적는다.
+          </li>
+          <li>
+            <strong>정렬을 보장하지 않기.</strong> GROUP BY 결과 순서는 DB가
+            정하는 대로라, 같은 쿼리라도 데이터가 쌓이면 순서가 바뀔 수 있다.
+            화면 순서가 중요하면 ORDER BY를 반드시 적는다. 동점일 때 순서가
+            흔들리지 않도록 기준 컬럼을 마지막 정렬 키로 붙여두면 좋다.
+          </li>
+          <li>
+            <strong>비슷한 값이 다른 그룹으로 갈리기.</strong> 'kim'과 'kim '(뒤 공백),
+            'Kim'은 DB와 컬럼 설정에 따라 같은 그룹이 되기도, 다른 그룹이 되기도
+            한다. 대소문자를 구분하지 않는 MySQL 기본 설정에서는 한 그룹으로
+            묶이지만 PostgreSQL에서는 갈린다. 입력 단계에서 공백을 다듬고
+            대소문자를 통일해두지 않으면, 통계에서 같은 고객이 두 줄로 나뉘는
+            일이 생긴다.
+          </li>
+        </ul>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>집계 조건을 WHERE에 쓰기.</strong> <code>WHERE SUM(amount) &gt;= 20000</code>은
+            오류가 난다. 집계 조건은 HAVING으로 옮긴다.
+          </li>
+          <li>
+            <strong>0건 그룹에 COUNT(*) 쓰기.</strong> LEFT JOIN 뒤에는 NULL 행까지
+            세어져서 0건이 1건으로 보인다. 오른쪽 테이블 컬럼으로 센다.
+          </li>
+          <li>
+            <strong>취소·삭제 행까지 합산하기.</strong> 상태별 합계를 매출로 읽으면
+            취소 금액이 섞인다. 셀 행을 WHERE로 먼저 정한다.
+          </li>
+          <li>
+            <strong>GROUP BY에 없는 컬럼을 SELECT에 넣기.</strong> 오류가 나는 DB도
+            있지만, 임의의 값을 보여주는 DB에서는 틀린 통계가 조용히 나간다.
+          </li>
+          <li>
+            <strong>ORDER BY 없이 순서 기대하기.</strong> 지금 우연히 정렬돼 보여도
+            보장된 순서가 아니다. 필요한 순서는 직접 적는다.
+          </li>
+        </ol>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>행 조건은 WHERE, 집계 조건은 HAVING.</strong> 이 구분 하나가
+            GROUP BY 오류의 절반을 없앤다.
+          </li>
+          <li>
+            <strong>COUNT(*)와 COUNT(컬럼)은 다르다.</strong> NULL을 세는지 아닌지가
+            0건 표시와 미입력 건수를 가른다.
+          </li>
+          <li>
+            <strong>1:N JOIN 뒤 합산은 부풀어 오른다.</strong> 합산 전에 행이
+            복제되지 않았는지, 집계 단위가 맞는지 확인한다.
+          </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>Q. GROUP BY 없이 COUNT(*)만 쓰면 어떻게 되나요?</h3>
+        <p>
+          테이블 전체가 하나의 그룹이 되어 전체 건수 한 행이 나온다. "전체 주문
+          몇 건, 총액 얼마" 같은 단일 숫자는 GROUP BY 없이 집계 함수만으로 구한다.
+          여기에 일반 컬럼을 섞으면 그룹에 없는 컬럼 문제가 그대로 생긴다.
+        </p>
+        <h3>Q. HAVING에서 SELECT 별칭을 쓸 수 있나요?</h3>
+        <p>
+          MySQL과 SQLite는 <code>HAVING 합계 &gt;= 20000</code>처럼 별칭 사용을
+          허용하지만, PostgreSQL과 Oracle은 허용하지 않아 집계식을 다시 적어야
+          한다. 다른 DB로 옮길 일이 있으면 <code>HAVING SUM(amount) &gt;= 20000</code>처럼
+          식을 그대로 적는 쪽이 안전하다.
+        </p>
+        <h3>Q. 그룹별 1등 행만 뽑고 싶으면요?</h3>
+        <p>
+          고객별 가장 비싼 주문처럼 그룹마다 대표 행 하나가 필요하면, MAX(amount)만으로는 그 행의 다른 컬럼을 가져올 수 없다. 그룹별 최대값을 구한 서브쿼리와
+          원본을 JOIN하거나, 윈도우 함수 ROW_NUMBER로 그룹 안 순위를 매겨 1등만
+          거른다. 동점 행이 둘 이상 나올 수 있다는 점도 함께 정해둔다.
+        </p>
+        <h3>Q. 상태별 건수를 열로 나란히 보여주려면요?</h3>
+        <p>
+          조건부 집계를 쓴다. 고객별로 묶은 채
+          <code>COUNT(CASE WHEN status = '완료' THEN 1 END)</code> 같은 열을
+          상태마다 만들면, 고객 한 행에 완료·접수·취소 건수가 나란히 나온다.
+          상태 종류가 고정돼 있을 때 맞는 형태다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>셀 행을 WHERE로 먼저 정했는가 — 취소·삭제 행이 섞이지 않는가</li>
+          <li>집계 조건은 HAVING에, 행 조건은 WHERE에 적었는가</li>
+          <li>SELECT 컬럼이 GROUP BY 목록에 있거나 집계 함수로 감싸져 있는가</li>
+          <li>0건 그룹이 필요하면 LEFT JOIN과 COUNT(오른쪽 컬럼)을 썼는가</li>
+          <li>NULL 그룹이 생기는지, 생기면 어떻게 보여줄지 정했는가</li>
+          <li>1:N JOIN 뒤에 큰 쪽 금액을 합산하고 있지 않은가</li>
+          <li>필요한 순서를 ORDER BY로 직접 적었는가</li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-case-when-label/">SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기</a></li>
+            <li><a href="/blog/sql-inner-left-join/">SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</a></li>
+            <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>
