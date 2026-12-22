@@ -47,7 +47,7 @@
         "description": "navigator.clipboard.writeText 한 줄이면 복사 끝. 단 HTTPS에서만 되고, 버튼 클릭 같은 사용자 동작 안에서만 된다. 안 될 때 구버전 대체 코드까지.",
         "inLanguage": "ko",
         "datePublished": "2026-12-09",
-        "dateModified": "2026-12-09",
+        "dateModified": "2026-12-23",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-clipboard-copy/"
@@ -94,7 +94,7 @@
           공유 버튼을 눌렀는데 '복사됨'이 안 뜬다. navigator.clipboard.writeText는 한 줄이지만,
           HTTPS가 아니거나 버튼 클릭 밖에서 부르면 조용히 실패한다.
         </p>
-        <p class="meta-line">2026-12-09 · 까치머리</p>
+        <p class="meta-line">2026-12-09 · Updated 2026-12-23 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -210,6 +210,238 @@ window.addEventListener('load', () =&gt; {
           </table>
         </div>
 
+        <h2>4. 방법 선택 가이드</h2>
+        <p>
+          복사할 내용이 평범한 문자열이면 <code>writeText</code>가 기본이다. 주소, 쿠폰
+          코드, 계좌번호, 코드 조각처럼 붙여넣는 쪽에서 글자만 필요할 때 쓴다. 호출이
+          간단하고 성공과 실패를 Promise로 받을 수 있어 버튼 문구를 바꾸는 흐름과 잘
+          맞는다. 숫자를 복사할 때도 <code>String(price)</code>처럼 문자열로 바꿔 넘기는
+          편이 의도가 분명하다. 화면에 쉼표가 찍힌 금액을 그대로 복사할지, 쉼표 없는
+          숫자만 복사할지도 이 지점에서 정한다. 보이는 값과 복사되는 값이 다르면
+          사용자는 붙여넣은 뒤에야 알아차리므로, 다르게 복사한다면 버튼 문구나 안내로
+          알려준다.
+        </p>
+        <p>
+          서식 있는 내용을 복사해야 하면 <code>navigator.clipboard.write</code>와
+          <code>ClipboardItem</code>을 쓴다. 표를 복사해 스프레드시트에 붙여넣거나,
+          링크가 걸린 문장을 메일 편집기에 붙여넣는 경우다. 이때
+          <code>text/html</code>만 넣지 말고 같은 내용의 <code>text/plain</code>도 함께
+          넣는다. 붙여넣는 프로그램이 HTML을 받지 못하면 평문 쪽을 골라 쓰기 때문이다.
+          반대로 평문만 필요하면 굳이 <code>ClipboardItem</code>을 만들 이유가 없다.
+          지원 범위가 <code>writeText</code>보다 좁고, 만드는 코드도 길어진다.
+        </p>
+        <p>
+          <code>textarea + execCommand</code>는 첫 번째 방법이 아니라 마지막 대체
+          수단으로 둔다. <code>navigator.clipboard</code>가 없거나 호출이 실패했을 때만
+          꺼낸다. 구식 방법이라 성공 여부를 반환값으로 확인해야 하고, 임시 요소를
+          만들었다 지우는 과정에서 화면이 흔들리거나 기존 선택 영역이 풀릴 수 있다.
+          그래도 HTTP 페이지나 오래된 웹뷰처럼 새 API를 못 쓰는 환경에서는 이 방법이
+          유일한 길이 되는 경우가 있다. 대체 수단까지 실패하면 복사할 텍스트를 화면에
+          선택된 상태로 보여줘 사용자가 직접 복사하게 하는 것까지가 완성된 흐름이다.
+        </p>
+        <p>
+          붙여넣기, 즉 읽기가 필요하면 이야기가 달라진다.
+          <code>readText</code>는 쓰기보다 권한이 엄격해서 브라우저가 허용을 묻거나
+          아예 막을 수 있다. 사용자가 입력창에 직접 붙여넣는 화면이라면
+          <code>paste</code> 이벤트에서 <code>clipboardData.getData('text')</code>로
+          받는 쪽이 자연스럽다. 사용자가 붙여넣기 동작을 직접 했으니 권한 문제도
+          적다. 버튼 하나로 클립보드를 읽어오는 기능은 꼭 필요할 때만 만들고, 실패했을
+          때 입력창에 직접 붙여넣으라는 안내를 준비한다.
+        </p>
+
+        <h2>5. 실전 패턴</h2>
+        <h3>패턴 1. 복사 버튼이 여러 개일 때 한 번에 연결하기</h3>
+        <p>
+          상품 목록마다 쿠폰 코드 복사 버튼이 있는 화면에서는 버튼마다 리스너를 따로
+          붙이지 않는다. 복사할 값을 <code>data-copy</code> 속성에 넣어두고 한 번에
+          연결한다. 피드백 문구를 원래대로 되돌리는 타이머는 버튼별로 따로 관리해야
+          한다. 빠르게 두 번 누르면 앞선 타이머가 뒤늦게 실행돼 '복사됨' 문구를 너무
+          일찍 지워버리기 때문이다. 누를 때마다 기존 타이머를 지우고 새로 건다.
+        </p>
+
+        <pre><code>document.querySelectorAll('[data-copy]').forEach((btn) =&gt; {
+  const original = btn.textContent;
+  btn.addEventListener('click', async () =&gt; {
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy);
+      btn.textContent = '복사됨 ✓';
+    } catch (err) {
+      btn.textContent = '복사 실패';
+      console.error(err);
+    }
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() =&gt; (btn.textContent = original), 1500);
+  });
+});</code></pre>
+
+        <p>
+          복사할 값이 길거나 줄바꿈이 들어 있으면 속성에 넣기 어렵다. 그럴 때는 버튼
+          옆 요소의 <code>textContent</code>를 읽거나, 값의 식별자만 속성에 넣고 실제
+          내용은 자바스크립트 객체에서 꺼낸다. 속성에 넣은 값은 HTML을 보는 사람에게
+          그대로 보이므로, 비밀로 해야 할 값은 복사 버튼 자체를 만들지 않는 편이
+          맞다.
+        </p>
+
+        <h3>패턴 2. 실패까지 책임지는 복사 함수 만들기</h3>
+        <p>
+          3절의 대체 코드는 <code>clipboard</code>가 있을 때만 새 API를 쓰고, 호출이
+          실패하면 그대로 에러가 올라간다. 실전에서는 새 API가 있어도 포커스 문제나
+          권한 문제로 실패할 수 있으니, 실패했을 때 구식 방법으로 한 번 더 시도하고
+          최종 결과를 boolean으로 돌려주는 함수가 편하다. 호출하는 쪽은 결과만 보고
+          문구를 정하면 된다.
+        </p>
+
+        <pre><code>async function copyTextWithFallback(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (err) {
+    // 새 API가 없거나 실패하면 구식 방법으로 한 번 더 시도한다
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.readOnly = true; // 모바일에서 키보드가 뜨는 것을 막는다
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, ta.value.length); // iOS에서 선택이 안 잡히는 경우 대비
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (err) {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+// 쓰는 쪽
+btn.addEventListener('click', async () =&gt; {
+  const ok = await copyTextWithFallback('WELCOME-2026');
+  btn.textContent = ok ? '복사됨 ✓' : '직접 복사해 주세요';
+});</code></pre>
+
+        <p>
+          핵심은 <code>execCommand('copy')</code>의 반환값을 확인하는 것이다. 이 메서드는
+          실패해도 에러를 던지지 않고 <code>false</code>를 돌려주는 경우가 많아서,
+          반환값을 버리면 복사가 안 됐는데도 '복사됨'이 뜬다. 임시
+          <code>textarea</code>에 <code>readOnly</code>를 붙이면 모바일에서 선택할 때
+          키보드가 올라오는 일을 줄일 수 있다.
+        </p>
+
+        <h3>패턴 3. 서식 있는 표를 그대로 복사하기</h3>
+        <p>
+          정산 내역이나 주문 목록을 복사해 스프레드시트에 붙여넣게 하려면 평문으로는
+          부족하다. 탭과 줄바꿈으로 만든 평문도 셀에 나뉘어 들어가긴 하지만, 링크나
+          굵은 글씨 같은 서식은 사라진다. <code>ClipboardItem</code>에 HTML과 평문을
+          함께 넣으면 받는 프로그램이 맞는 쪽을 고른다.
+        </p>
+
+        <pre><code>async function copyRich(html, plain) {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+    return copyTextWithFallback(plain);
+  }
+  const item = new ClipboardItem({
+    'text/html': new Blob([html], { type: 'text/html' }),
+    'text/plain': new Blob([plain], { type: 'text/plain' }),
+  });
+  await navigator.clipboard.write([item]);
+  return true;
+}
+
+btn.addEventListener('click', async () =&gt; {
+  await copyRich(
+    '&lt;a href="https://monopoint.app/"&gt;monopoint&lt;/a&gt;',
+    'monopoint https://monopoint.app/'
+  );
+});</code></pre>
+
+        <p>
+          HTML 쪽에 넣는 문자열은 붙여넣는 곳에서 그대로 렌더링될 수 있으니, 사용자가
+          입력한 값을 넣을 때는 이스케이프를 거친다. 지원하지 않는 브라우저에서는
+          평문 복사로 내려앉게 해두면 최소한 내용 자체는 전달된다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <p>
+          <strong>클릭 뒤에 비동기 작업이 끼면 복사가 막힐 수 있다.</strong> 버튼을
+          누른 뒤 서버에서 복사할 내용을 받아오고 나서 <code>writeText</code>를 부르면,
+          브라우저가 인정하는 사용자 동작의 유효 시간이 지나 실패하는 경우가 있다.
+          클릭 핸들러가 시작하자마자 복사부터 하거나, 복사할 내용을 미리 준비해 두는
+          것이 안전하다. 내용이 꼭 비동기로 와야 한다면, Promise를 값으로 받는
+          <code>ClipboardItem</code> 형태를 지원하는 브라우저에서는 클릭 시점에
+          <code>write</code>를 먼저 호출해 둘 수 있다.
+        </p>
+
+        <pre><code>btn.addEventListener('click', async () =&gt; {
+  // 클릭 시점에 write를 먼저 호출하고, 내용은 Promise로 넘긴다
+  const item = new ClipboardItem({
+    'text/plain': fetch('/api/share-link')
+      .then((res) =&gt; res.text())
+      .then((text) =&gt; new Blob([text], { type: 'text/plain' })),
+  });
+  await navigator.clipboard.write([item]);
+});</code></pre>
+
+        <p>
+          이 형태를 지원하지 않는 브라우저도 있으니 <code>try/catch</code>로 감싸고,
+          실패하면 내용을 화면에 보여줘 다시 누르게 하는 흐름을 준비한다. '링크
+          만들기' 버튼과 '복사' 버튼을 나누는 것도 방법이다. 첫 클릭으로 내용을
+          준비하고, 두 번째 클릭에서 복사하면 사용자 동작 조건을 확실히 만족한다.
+        </p>
+        <p>
+          <strong>문서에 포커스가 없으면 실패한다.</strong> 개발자 도구나 다른 창에
+          포커스가 가 있는 상태에서 코드로 복사를 실행하면
+          <code>NotAllowedError</code>가 날 수 있다. 자동 테스트나 콘솔에서 실행해
+          보고 안 된다고 판단하기 전에, 실제 페이지 버튼을 눌러 확인한다.
+          <code>document.hasFocus()</code>가 <code>false</code>인 상태에서는 복사를
+          시도하지 말고 안내를 띄우는 쪽이 낫다.
+        </p>
+        <p>
+          <strong>iframe 안에서는 권한 정책이 따로 있다.</strong> 다른 출처의
+          iframe에 들어간 페이지에서는 부모 쪽이
+          <code>allow="clipboard-write"</code>를 붙여주지 않으면 복사가 막힐 수 있다.
+          위젯이나 임베드 형태로 배포하는 화면이라면 이 속성을 문서에 명시해 두고,
+          막혔을 때를 대비해 텍스트를 선택해 보여주는 대체 흐름을 함께 둔다.
+        </p>
+        <p>
+          <strong>줄바꿈과 공백은 넣은 그대로 복사된다.</strong> 템플릿 리터럴로 만든
+          문자열은 들여쓰기까지 포함되니, 코드 조각을 복사할 때는 앞부분 공백이 같이
+          딸려가지 않는지 확인한다. 반대로 여러 줄을 복사하게 하려면
+          <code>'\n'</code>으로 이어 붙인다. 복사된 뒤의 모습은 붙여넣어 보기 전에는
+          알 수 없으니, 개발 중에는 메모장에 붙여넣어 눈으로 확인하는 습관이
+          확실하다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ul>
+          <li>
+            <strong><code>await</code> 없이 성공 문구를 먼저 띄운다.</strong>
+            <code>writeText</code>를 부르자마자 '복사됨'으로 바꾸면 실패한 경우에도
+            성공한 것처럼 보인다. 문구는 Promise가 끝난 뒤에 바꾼다.
+          </li>
+          <li>
+            <strong>HTTP 주소나 <code>file://</code>에서 테스트하고 코드가 틀렸다고
+            판단한다.</strong> 이 환경에서는 <code>navigator.clipboard</code> 자체가
+            없을 수 있다. localhost나 HTTPS에서 확인한다.
+          </li>
+          <li>
+            <strong>클릭 핸들러 안에서 긴 비동기 작업을 먼저 끝낸다.</strong> 서버
+            응답을 기다린 뒤 복사하면 사용자 동작으로 인정받지 못할 수 있다. 복사할
+            내용은 미리 준비하거나 클릭 시점에 복사를 시작한다.
+          </li>
+          <li>
+            <strong><code>execCommand</code> 반환값을 버린다.</strong> 실패해도 에러가
+            안 나는 경우가 많아, 반환값을 확인하지 않으면 거짓 성공 문구가 뜬다.
+          </li>
+          <li>
+            <strong>실패했을 때 아무 안내도 없다.</strong> 복사가 막히는 환경은 생각보다
+            흔하다. 실패하면 텍스트를 선택해 보여주거나 직접 복사하라는 안내를 띄워,
+            사용자가 막다른 길에 서지 않게 한다.
+          </li>
+        </ul>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -234,6 +466,49 @@ window.addEventListener('load', () =&gt; {
             <strong>복사 피드백을 꼭 보여준다.</strong> 클립보드는 눈에 안 보이니 '복사됨'
             문구나 토스트가 없으면 사용자는 복사가 됐는지 모른다.
           </li>
+        </ul>
+
+
+        <h2>FAQ</h2>
+        <h3>localhost에서는 되는데 배포하면 안 되는 이유는 무엇인가요?</h3>
+        <p>
+          localhost는 보안 컨텍스트로 취급돼서 <code>navigator.clipboard</code>가
+          동작한다. 배포 주소가 HTTP이거나, HTTPS라도 iframe 안에 들어가 권한 정책에
+          막힌 경우, 또는 클릭 밖에서 호출한 경우에는 실패한다. 배포 환경에서
+          <code>navigator.clipboard</code>가 있는지와 에러 이름이 무엇인지부터
+          확인하면 원인을 좁힐 수 있다.
+        </p>
+        <h3>이미지도 복사할 수 있나요?</h3>
+        <p>
+          <code>ClipboardItem</code>에 <code>image/png</code> Blob을 넣어
+          <code>clipboard.write</code>로 복사할 수 있다. 다만 브라우저마다 받는
+          이미지 형식이 다르고, 캔버스에서 만든 이미지는 출처 정책에 걸리면 Blob으로
+          바꾸는 단계에서 막힌다. 이미지 복사가 핵심 기능이라면 대상 브라우저에서
+          직접 확인하고, 안 되는 환경에서는 다운로드 버튼을 대체로 둔다.
+        </p>
+        <h3>복사가 됐는지 코드로 확인할 수 있나요?</h3>
+        <p>
+          <code>writeText</code>의 Promise가 성공으로 끝나면 복사가 받아들여진 것으로
+          본다. <code>readText</code>로 다시 읽어 비교하는 방법은 권한 문제가 있어
+          확인 용도로 쓰기 어렵다. 성공 문구를 띄우는 것으로 충분하고, 실패했을 때의
+          안내를 갖추는 쪽이 더 중요하다.
+        </p>
+        <h3>모바일에서도 같은 코드가 동작하나요?</h3>
+        <p>
+          요즘 모바일 브라우저는 HTTPS에서 <code>writeText</code>를 지원한다. 다만
+          인앱 브라우저나 오래된 웹뷰에서는 막힐 수 있어, 패턴 2처럼 대체 방법과
+          실패 안내를 함께 두는 편이 안전하다. 버튼을 누른 직후의 피드백 문구도
+          모바일에서는 더 중요하다. 복사 결과를 눈으로 확인할 방법이 없기 때문이다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>복사는 클릭 같은 사용자 동작 안에서 시작하고, 긴 비동기 작업을 앞에 두지 않았는가</li>
+          <li><code>await</code>와 <code>try/catch</code>로 성공과 실패를 구분해 문구를 바꾸는가</li>
+          <li>HTTPS와 localhost가 아닌 환경, iframe 안에서도 동작을 확인했는가</li>
+          <li>대체 방법인 <code>execCommand</code>의 반환값을 확인하는가</li>
+          <li>실패했을 때 직접 복사할 수 있는 안내나 선택된 텍스트를 보여주는가</li>
+          <li>복사되는 값이 화면에 보이는 값과 같은지, 줄바꿈과 공백까지 붙여넣어 확인했는가</li>
         </ul>
 
         <div class="related">
