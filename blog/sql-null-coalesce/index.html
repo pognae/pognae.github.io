@@ -47,7 +47,7 @@
         "description": "DB별 NULL 대체 함수 차이와 NULL이 섞인 산술식, 집계 함수 결과까지 예제와 함께 정리.",
         "inLanguage": "ko",
         "datePublished": "2026-12-06",
-        "dateModified": "2026-12-06",
+        "dateModified": "2026-12-25",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/sql-null-coalesce/"
@@ -94,7 +94,7 @@
           NULL은 0도 빈 문자열도 아니다. 그냥 두면 계산 결과가 통째로 NULL이 된다. 함수 이름이
           DB마다 달라서 그대로 복붙하면 안 되는 자리이기도 하다.
         </p>
-        <p class="meta-line">2026-12-06 · 까치머리</p>
+        <p class="meta-line">2026-12-06 · Updated 2026-12-25 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -223,9 +223,9 @@ FROM member;</code></pre>
         </p>
 
         <h2>4. 여러 컬럼 중 처음 값 — COALESCE</h2>
-        <p>연락처를 휴대폰 → 집전화 → 안내 문구 순서로 하나만 쓰고 싶을 때 쓴다.</p>
+        <p>연락처가 있으면 휴대폰 번호를, 없으면 안내 문구를 쓰고 싶을 때 쓴다. 후보 컬럼이 여럿이면 인자를 순서대로 늘리면 된다.</p>
 
-        <pre><code>SELECT COALESCE(phone, email, '연락처 없음') AS contact FROM member;
+        <pre><code>SELECT name, COALESCE(phone, '연락처 없음') AS contact FROM member;
 
 SELECT COALESCE(NULL, NULL, 'third', 'fourth');   -- 'third'</code></pre>
 
@@ -262,6 +262,214 @@ FROM member;</code></pre>
           <code>COUNT(*)</code>를 쓴다.
         </p>
 
+        <h2>6. 방법 선택 가이드 — COALESCE로 충분한 경우와 아닌 경우</h2>
+        <p>
+          기본값으로 바꾸는 일은 대부분 <code>COALESCE</code> 하나로 끝난다. 다만 "NULL일 때만"이
+          조건의 전부인지 먼저 따져야 한다. 빈 문자열까지 비어 있는 값으로 볼 것인지, 0까지
+          바꿀 것인지, 아예 저장 단계에서 NULL을 막을 것인지에 따라 쓸 도구가 달라진다.
+        </p>
+        <ul>
+          <li>
+            <strong>NULL만 기본값으로 바꿀 때:</strong> <code>COALESCE(col, 기본값)</code>을 쓴다.
+            후보가 셋 이상이면 인자를 순서대로 늘리면 되고, DB를 옮겨도 같은 문법이 통한다.
+            특정 DB 전용 코드에서 두 값만 바꿀 때는 <code>IFNULL</code>·<code>NVL</code>·
+            <code>ISNULL</code>도 결과는 같지만, 새로 쓰는 쿼리라면 표준 문법으로 통일하는 편이
+            이식할 때 손이 덜 간다.
+          </li>
+          <li>
+            <strong>빈 문자열도 비어 있는 값으로 볼 때:</strong>
+            <code>COALESCE(NULLIF(phone, ''), '연락처 없음')</code>처럼 <code>NULLIF</code>를 먼저
+            끼운다. <code>NULLIF(phone, '')</code>는 빈 문자열을 NULL로 바꾸므로, 그다음
+            <code>COALESCE</code>가 기본값을 채운다. Oracle처럼 빈 문자열을 NULL로 보는 DB와
+            결과를 맞출 때도 이 조합이 쓸모 있다.
+          </li>
+          <li>
+            <strong>NULL·0·빈 문자열을 서로 다르게 표시할 때:</strong> <code>CASE</code>를 쓴다.
+            "미적립"과 "0점"은 업무상 다른 상태라서 하나의 기본값으로 뭉개면 안 되는 경우가
+            있다. 조건이 둘 이상으로 갈리면 <code>CASE WHEN point IS NULL THEN ... WHEN point = 0
+            THEN ... END</code>가 읽기 쉽다.
+          </li>
+          <li>
+            <strong>애초에 NULL이 들어오면 안 되는 컬럼일 때:</strong> 조회할 때마다 바꾸지 말고
+            테이블에 <code>NOT NULL</code>과 <code>DEFAULT</code>를 건다. 포인트처럼 "없으면 0"이
+            확정된 값은 저장 단계에서 0으로 두는 편이 낫다. 반대로 "아직 입력 안 됨"과 "0"을
+            구분해야 하는 값은 NULL을 남겨 두고, 보여 줄 때만 기본값으로 바꾼다.
+          </li>
+          <li>
+            <strong>조건절에서 찾을 때:</strong> <code>WHERE COALESCE(point, 0) = 0</code>처럼
+            컬럼을 함수로 감싸면 인덱스를 타기 어려워질 수 있다.
+            <code>WHERE point IS NULL OR point = 0</code>처럼 풀어 쓰면 의미도 분명하고 인덱스
+            활용 여지도 남는다.
+          </li>
+        </ul>
+        <p>
+          정리하면, 바꾸는 일이 조회·표시 단계의 일이면 <code>COALESCE</code>, 값의 의미 자체가
+          정해진 일이면 스키마에서 막는 쪽이다. 둘을 섞으면 어떤 쿼리는 0으로, 어떤 쿼리는
+          NULL로 같은 행을 다르게 세는 일이 생긴다.
+        </p>
+
+        <h2>7. 실전 패턴 3가지</h2>
+
+        <h3>패턴 1 — 주문이 없는 고객도 0건·0원으로</h3>
+        <p>
+          <code>LEFT JOIN</code>으로 주문이 없는 고객까지 남기면, 그 행의 주문 컬럼은 전부
+          NULL이 된다. 건수는 <code>COUNT(o.id)</code>로 세고 합계는
+          <code>COALESCE(SUM(o.amount), 0)</code>으로 감싸야 "0건, 0원"으로 나온다.
+        </p>
+        <pre><code>CREATE TABLE customer (id INT, name VARCHAR(10));
+INSERT INTO customer VALUES (1, 'kim'), (2, 'lee'), (3, 'park');
+
+CREATE TABLE orders (id INT, customer_id INT, amount INT);
+INSERT INTO orders VALUES (1, 1, 30000), (2, 1, 15000), (3, 2, 5000);
+
+SELECT cu.name,
+       COUNT(o.id)              AS order_count,
+       COALESCE(SUM(o.amount), 0) AS total_amount
+FROM customer cu
+LEFT JOIN orders o ON o.customer_id = cu.id
+GROUP BY cu.id, cu.name
+ORDER BY cu.id;
+-- kim  2  45000
+-- lee  1  5000
+-- park 0  0</code></pre>
+        <p>
+          여기서 <code>COUNT(*)</code>를 쓰면 park가 1건으로 나온다. 조인 결과가 "고객 1행 +
+          주문 NULL"이라 행 자체는 하나 있기 때문이다. <code>SUM</code>도 감싸지 않으면 park의
+          합계가 0으로 나오지 않고 NULL로 나온다. 없는 쪽을 세는 쿼리에서는 이 두 가지를 같이
+          챙긴다.
+        </p>
+
+        <h3>패턴 2 — 연락처 우선순위, 빈 문자열까지</h3>
+        <p>
+          휴대폰, 이메일, 안내 문구 순서로 하나만 고르는 패턴이다. 입력 폼에서 빈칸으로 저장된
+          값은 NULL로 저장되지 않고 빈 문자열로 남는 경우가 많아서, <code>NULLIF</code>로 한 번 걸러야
+          다음 후보로 넘어간다.
+        </p>
+        <pre><code>CREATE TABLE member_contact (name VARCHAR(10), phone VARCHAR(20), email VARCHAR(50));
+INSERT INTO member_contact VALUES
+  ('kim',  '010-1111-2222', 'kim@test.com'),
+  ('lee',  NULL,            'lee@test.com'),
+  ('park', '',              ''),
+  ('choi', NULL,            NULL);
+
+SELECT name,
+       COALESCE(NULLIF(phone, ''), NULLIF(email, ''), '연락처 없음') AS contact
+FROM member_contact;
+-- kim  010-1111-2222
+-- lee  lee@test.com
+-- park 연락처 없음
+-- choi 연락처 없음</code></pre>
+        <p>
+          <code>NULLIF</code> 없이 <code>COALESCE(phone, email, '연락처 없음')</code>만 쓰면
+          park의 연락처는 빈 문자열로 나온다. 빈 문자열은 NULL과 달라서 첫 후보에서 그대로
+          통과하기 때문이다. 화면에 빈칸이 뜨는 연락처가 있으면 이 자리를 의심한다.
+        </p>
+
+        <h3>패턴 3 — 평균의 분모와 정렬 위치 정하기</h3>
+        <p>
+          <code>AVG(point)</code>는 NULL 행을 분모에서 뺀다. 위 member 표에서는
+          (100 + 0 + 500) / 3 = 200이다. NULL을 0으로 채운 뒤 평균을 내면 600 / 4 = 150이
+          된다. 어느 쪽이 맞는지는 "미적립 회원을 평균에 넣을 것인가"라는 업무 판단이라서,
+          쿼리를 쓰는 사람이 정해야 한다.
+        </p>
+        <pre><code>SELECT AVG(point)            AS avg_excluding_null,  -- 200
+       AVG(COALESCE(point, 0)) AS avg_with_zero      -- 150
+FROM member;
+
+-- 포인트 높은 순, NULL은 맨 뒤로
+SELECT name, point
+FROM member
+ORDER BY COALESCE(point, -1) DESC, id;
+-- choi 500, kim 100, park 0, lee NULL</code></pre>
+        <p>
+          정렬에서 NULL이 앞뒤 어디에 오는지는 DB마다 다르다. PostgreSQL·Oracle은 내림차순에서
+          NULL을 앞에 두고, MySQL·SQLite·SQL Server는 뒤에 둔다. PostgreSQL·Oracle은
+          <code>NULLS LAST</code>를 붙이면 되지만, 그 문법이 없는 DB에서는
+          <code>COALESCE(point, -1)</code>처럼 실제 값보다 작은 대체값을 넣어 위치를 고정한다.
+          포인트가 음수가 될 수 있는 컬럼이라면 대체값을 그보다 더 작게 잡아야 한다.
+        </p>
+
+        <h2>8. 함정 심화</h2>
+        <ul>
+          <li>
+            <strong>전부 NULL이거나 행이 없으면 <code>SUM</code>은 NULL이다.</strong>
+            <code>SELECT SUM(point) FROM member WHERE id &gt; 100</code>은 0이 아니라 NULL을
+            돌려준다. <code>COUNT(*)</code>만 0을 돌려준다. 합계를 화면이나 계산에 바로 쓸
+            때는 <code>COALESCE(SUM(point), 0)</code>으로 감싸는 습관이 안전하다.
+          </li>
+          <li>
+            <strong>0과 빈 문자열은 바뀌지 않는다.</strong> <code>COALESCE(0, 999)</code>는 0,
+            <code>COALESCE('', '없음')</code>은 빈 문자열이다. 0까지 기본값으로 바꾸려면
+            <code>COALESCE(NULLIF(point, 0), 999)</code>처럼 <code>NULLIF</code>를 끼우거나
+            <code>CASE</code>로 조건을 나눈다.
+          </li>
+          <li>
+            <strong>인자가 전부 NULL이면 결과도 NULL이다.</strong>
+            <code>COALESCE(NULL, NULL)</code>은 NULL이다. 마지막 인자에는 실제 기본값을 넣어
+            두어야 빈 결과가 남지 않는다. 컬럼 둘을 후보로 쓸 때도 마지막 안내 문구나 0을
+            붙이는 이유가 이것이다.
+          </li>
+          <li>
+            <strong>숫자 컬럼에 문자열 기본값을 섞으면 DB마다 결과가 갈린다.</strong>
+            <code>COALESCE(point, '없음')</code>은 SQLite·MySQL에서는 문자열로 나오지만,
+            PostgreSQL·SQL Server에서는 타입을 맞추려다 오류가 날 수 있다. 표시용이라면
+            숫자를 먼저 문자열로 바꾼 뒤 <code>COALESCE</code>를 적용하고, 계산용이라면
+            기본값도 숫자로 둔다. 표시와 계산을 한 컬럼에서 같이 하려 들면 이 함정에 걸린다.
+          </li>
+          <li>
+            <strong>문자열을 이어 붙이면 NULL이 전체를 지운다.</strong> SQLite·PostgreSQL에서
+            <code>'전화: ' || phone</code>은 phone이 NULL인 행에서 NULL이 되고, MySQL
+            <code>CONCAT</code>도 인자에 NULL이 있으면 NULL을 돌려준다. 붙이기 전에
+            <code>COALESCE(phone, '없음')</code>으로 바꿔 두거나, MySQL이면 NULL을 건너뛰는
+            <code>CONCAT_WS</code>를 쓴다. Oracle은 이어 붙일 때 NULL을 빈 문자열처럼 다뤄서
+            결과가 다르니, DB를 옮길 때 확인이 필요한 자리다.
+          </li>
+          <li>
+            <strong>나눗셈의 분모가 0이면 <code>NULLIF</code>로 막는다.</strong>
+            <code>100 / NULLIF(cnt, 0)</code>은 cnt가 0일 때 분모가 NULL이 되어 결과도 NULL로
+            나온다. 0으로 나누는 오류를 피하면서 "계산할 수 없음"을 NULL로 남기는 방식이다.
+            여기에 <code>COALESCE(..., 0)</code>까지 감싸면 0으로 표시할지 정할 수 있다.
+          </li>
+          <li>
+            <strong><code>&lt;&gt;</code> 비교에서도 NULL 행은 빠진다.</strong>
+            <code>WHERE point &lt;&gt; 100</code>은 park(0)와 choi(500)만 돌려주고, point가
+            NULL인 lee는 빠진다. "100이 아닌 회원"에 미적립까지 넣으려면
+            <code>WHERE point IS NULL OR point &lt;&gt; 100</code>으로 써야 한다.
+          </li>
+        </ul>
+
+        <h2>9. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong><code>= NULL</code>이나 <code>&lt;&gt; 값</code>으로 NULL 행을 찾으려 한다.</strong>
+            NULL과의 비교는 참도 거짓도 아닌 상태라서 행이 걸러진다. 찾을 때는
+            <code>IS NULL</code>, 제외할 때는 <code>IS NOT NULL</code>을 쓰고, "값이 다르거나
+            없음"은 <code>IS NULL OR</code>로 풀어 쓴다.
+          </li>
+          <li>
+            <strong>합계에 기본값을 안 붙여 빈 결과가 NULL로 나간다.</strong> 조건에 맞는 행이
+            없을 때 <code>SUM</code>은 NULL이라 화면에 빈칸이 뜨거나 뒤 계산이 통째로
+            NULL이 된다. <code>COALESCE(SUM(...), 0)</code>으로 감싼다.
+          </li>
+          <li>
+            <strong>빈 문자열도 기본값으로 바뀔 거라 기대한다.</strong> 입력 폼에서 저장된
+            빈칸은 빈 문자열인 경우가 많고, <code>COALESCE</code>는 그것을 값으로 본다.
+            <code>NULLIF(col, '')</code>를 먼저 끼워야 다음 후보나 기본값으로 넘어간다.
+          </li>
+          <li>
+            <strong>표시용 문구를 계산 컬럼에 섞는다.</strong> 포인트에 '없음'을 채운 결과를
+            다시 더하거나 정렬하면 타입 오류나 엉뚱한 순서가 나온다. 계산은 숫자로 끝내고,
+            문구는 마지막 표시 단계에서만 입힌다.
+          </li>
+          <li>
+            <strong>0으로 채우면서 평균과 건수의 의미를 바꾼다.</strong>
+            <code>AVG(COALESCE(point, 0))</code>은 미적립 회원을 0점으로 세는 평균이다.
+            저장된 값까지 <code>UPDATE</code>로 0으로 덮으면 "미적립"과 "0점"의 구분이
+            사라져 되돌리기 어렵다. 채우기는 조회에서 하고, 저장값을 바꿀 때는 구분이 정말
+            필요 없는지 먼저 확인한다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -284,11 +492,56 @@ FROM member;</code></pre>
           </li>
         </ul>
 
+        <h2>FAQ</h2>
+        <h3>COALESCE와 IFNULL 중 무엇을 쓰는 게 좋나요?</h3>
+        <p>
+          새로 쓰는 쿼리라면 <code>COALESCE</code>를 권한다. 표준 문법이라 DB를 옮겨도 그대로
+          되고, 후보가 셋 이상으로 늘어나도 인자만 추가하면 된다. <code>IFNULL</code>·
+          <code>NVL</code>·<code>ISNULL</code>은 그 DB 전용 코드에서 두 값만 바꿀 때 짧게 쓰는
+          정도면 충분하다. 성능 차이는 실무에서 체감할 수준이 아니다.
+        </p>
+        <h3>0과 NULL을 구분하면서 기본값만 채울 수 있나요?</h3>
+        <p>
+          <code>COALESCE</code> 자체가 NULL만 바꾸므로 0은 그대로 남는다. 구분이 필요한 것은
+          표시 쪽이다. "미적립"과 "0점"을 다르게 보여 주려면
+          <code>CASE WHEN point IS NULL THEN '미적립' WHEN point = 0 THEN '0점' ELSE '적립 있음'
+          END</code>처럼 조건을 나누고, 저장된 NULL을 0으로 덮어쓰지 않는다.
+        </p>
+        <h3>빈 문자열까지 기본값으로 바꾸려면 어떻게 하나요?</h3>
+        <p>
+          <code>COALESCE(NULLIF(phone, ''), '연락처 없음')</code>처럼 <code>NULLIF</code>를 먼저
+          적용한다. <code>NULLIF</code>가 빈 문자열을 NULL로 바꾸면 그다음
+          <code>COALESCE</code>가 기본값을 채운다. 공백만 있는 문자열까지 비어 있는 것으로
+          보려면 DB의 공백 제거 함수로 다듬은 뒤 같은 조합을 쓴다.
+        </p>
+        <h3>LEFT JOIN에서 주문 없는 고객이 1건으로 세어지는 이유는 무엇인가요?</h3>
+        <p>
+          <code>LEFT JOIN</code> 결과에 "고객 1행 + 주문 컬럼 전부 NULL"인 행이 남기 때문이다.
+          <code>COUNT(*)</code>는 그 행을 세지만 <code>COUNT(o.id)</code>는 NULL을 세지 않아
+          0건이 된다. 합계도 <code>COALESCE(SUM(o.amount), 0)</code>으로 감싸야 0원으로
+          나온다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>기본값으로 바꿀 대상이 NULL뿐인지, 빈 문자열·0까지인지 정했는가</li>
+          <li>후보가 여럿이면 <code>COALESCE</code> 마지막 인자에 실제 기본값을 넣었는가</li>
+          <li>합계·평균 결과를 바로 쓸 때 <code>COALESCE(SUM(...), 0)</code>으로 감쌌는가</li>
+          <li>평균에서 NULL 행을 분모에 넣을지 정하고 그에 맞게 썼는가</li>
+          <li><code>LEFT JOIN</code> 건수는 <code>COUNT(오른쪽 키)</code>로 세는가</li>
+          <li>표시용 문구와 계산용 숫자를 한 컬럼에 섞지 않았는가</li>
+          <li>조건절에서 <code>IS NULL</code>로 찾고, 컬럼을 함수로 감싸지 않았는가</li>
+          <li>정렬에서 NULL이 오는 위치를 DB에 맞게 고정했는가</li>
+        </ul>
+
         <div class="related">
           <h2>관련 글</h2>
           <ul>
             <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 정리</a></li>
             <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+            <li><a href="/blog/sql-inner-left-join/">SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</a></li>
+            <li><a href="/blog/sql-group-by/">SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지</a></li>
+            <li><a href="/blog/sql-not-in-null/">SQL IN vs NOT IN — NULL이 끼면 NOT IN은 아무것도 안 나온다</a></li>
             <li><a href="/blog/camelcase-snakecase/">카멜케이스 ↔ 스네이크케이스 변환 — JS 정규식 3줄</a></li>
           </ul>
         </div>
