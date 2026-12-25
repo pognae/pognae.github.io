@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지</title>
+    <meta
+      name="description"
+      content="ORDER BY는 결과 행의 순서를 정한다. ASC·DESC 기본값, 동점일 때 순서가 흔들리는 문제, NULL이 앞뒤 어디에 붙는지 DB별 차이, 페이징과 상태 우선순위 정렬까지 정리했다."
+    />
+    <link rel="canonical" href="https://monopoint.app/blog/sql-order-by/" />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="author" content="까치머리" />
+    <meta name="theme-color" content="#222222" />
+    <meta name="google-adsense-account" content="ca-pub-5461344534519122" />
+    <script
+      async
+      src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5461344534519122"
+      crossorigin="anonymous"
+    ></script>
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="monopoint" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:title" content="SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지" />
+    <meta
+      property="og:description"
+      content="최신순·금액순 정렬의 기본부터 동점, NULL 위치, 페이징 순서 보장까지."
+    />
+    <meta property="og:url" content="https://monopoint.app/blog/sql-order-by/" />
+    <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지" />
+    <meta property="article:published_time" content="2026-12-26" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지" />
+    <meta name="twitter:image" content="https://monopoint.app/assets/og-image.png" />
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/assets/favicon.svg" />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "TechArticle",
+        "headline": "SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지",
+        "description": "ORDER BY의 ASC·DESC, 동점과 NULL 처리, 페이징과 상태 우선순위 정렬.",
+        "inLanguage": "ko",
+        "datePublished": "2026-12-26",
+        "dateModified": "2026-12-26",
+        "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
+        "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
+        "mainEntityOfPage": "https://monopoint.app/blog/sql-order-by/"
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "monopoint", "item": "https://monopoint.app/" },
+          { "@type": "ListItem", "position": 2, "name": "글 목록", "item": "https://monopoint.app/blog/" },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지",
+            "item": "https://monopoint.app/blog/sql-order-by/"
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">본문으로 바로가기</a>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="brand" href="/">
+          <span>monopoint</span>
+          <span class="brand-sub">까치머리의 개발 메모</span>
+        </a>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <a href="/blog/" aria-current="page">글</a>
+          <a href="/about/">소개</a>
+          <a href="/contact/">문의</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="shell page">
+      <header class="page-header post-header">
+        <p class="eyebrow"><span class="label sql">SQL</span></p>
+        <h1>SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지</h1>
+        <p class="lead">
+          ORDER BY는 조회 결과 행의 순서를 정하는 절이다. 최신순 목록, 금액순 랭킹,
+          페이징이 전부 여기서 갈린다. 동점과 NULL을 어떻게 처리하느냐가 화면의
+          안정성을 결정한다.
+        </p>
+        <p class="meta-line">2026-12-26 · 까치머리</p>
+      </header>
+
+      <article class="post-body">
+        <p>
+          목록 화면을 만들면 "최신순으로 보여주세요", "금액 큰 순으로요" 같은 요구가
+          바로 나온다. 이때 ORDER BY를 적지 않으면 순서는 DB가 정하는 대로 나온다.
+          지금 우연히 날짜순으로 보여도, 데이터가 쌓이거나 실행 계획이 바뀌면 순서가
+          달라질 수 있다. 순서가 화면의 약속이라면 ORDER BY로 직접 적어야 한다.
+          아래 예제는 주문 테이블 orders에 번호 id, 고객 customer, 금액 amount,
+          상태 status, 주문일 ordered_at, 발송일 shipped_at이 들어 있다고 보고 쓴다.
+          주문은 모두 8건이고, 발송 전이라 shipped_at이 NULL인 주문이 4건이다.
+        </p>
+
+        <h2>1. 기본 — ASC와 DESC, 최신순과 금액순</h2>
+        <p>
+          ORDER BY 뒤에 정렬 기준 컬럼을 적는다. 기본 방향은 오름차순 ASC라서,
+          작은 값부터 나온다. 큰 값부터 보려면 DESC를 붙인다. 날짜 컬럼에 DESC를
+          붙이면 최신순이 된다.
+        </p>
+
+        <pre><code>-- 금액 큰 순
+SELECT id, customer, amount
+FROM orders
+ORDER BY amount DESC;
+
+-- 8 park 99000 / 4 park 30000 / 2 kim 25000 / 1 kim 20000
+-- 5 lee 12000 / 6 choi 8000 / 3 lee 5000 / 7 kim 5000</code></pre>
+
+        <pre><code>-- 최신순 3건
+SELECT id, ordered_at
+FROM orders
+ORDER BY ordered_at DESC, id DESC
+LIMIT 3;
+
+-- 7 2026-12-22 / 6 2026-12-21 / 5 2026-12-20</code></pre>
+
+        <p>
+          ASC는 생략할 수 있지만, 방향이 화면의 약속인 목록에서는 적어두는 편이
+          읽는 사람에게 친절하다. 특히 한 쿼리 안에 오름차순과 내림차순이 섞이면
+          생략된 쪽이 어느 방향인지 매번 되짚게 된다. 기준마다 방향을 따로 붙일 수
+          있어서, <code>ORDER BY amount DESC, ordered_at ASC</code>처럼 금액은
+          큰 순, 같은 금액이면 오래된 주문부터 같은 조합도 된다.
+        </p>
+        <p>
+          정렬 기준은 SELECT에 없는 컬럼이어도 된다. 금액순으로 정렬하되 화면에는
+          고객명만 보여주는 식이다. 다만 DISTINCT나 GROUP BY가 붙은 쿼리에서는
+          이야기가 달라져서, 결과에 없는 컬럼으로 정렬하면 DB에 따라 오류가 난다.
+          집계 결과 정렬은 4절에서 다시 본다.
+        </p>
+
+        <h2>2. 동점 처리 — 마지막에 고유한 키를 붙인다</h2>
+        <p>
+          위 금액순 결과에서 5,000원 주문이 두 건이다. lee의 3번과 kim의 7번인데,
+          금액만으로는 둘 중 누가 먼저인지 정해지지 않는다. 지금 실행에서는 3번이
+          먼저 나왔지만, 그 순서는 보장된 게 아니다. 데이터가 바뀌거나 인덱스를
+          타는 방식이 달라지면 7번이 먼저 나올 수 있다.
+        </p>
+
+        <pre><code>-- 동점이면 번호 작은 순으로 고정
+SELECT id, customer, amount
+FROM orders
+ORDER BY amount DESC, id;
+
+-- ... 6 choi 8000 / 3 lee 5000 / 7 kim 5000</code></pre>
+
+        <p>
+          해결법은 정렬 키 마지막에 행마다 값이 다른 고유한 컬럼, 보통 기본키 id를
+          붙이는 것이다. 그러면 어떤 두 행도 완전히 동점이 되지 않아서 순서가
+          실행할 때마다 같아진다. 목록 화면과 페이징에서는 이 한 줄이 "새로고침할
+          때마다 순서가 바뀌어요" 같은 버그를 막는다.
+        </p>
+        <p>
+          동점 기준을 무엇으로 둘지는 화면 성격에 따라 고른다. 최신순 목록이면
+          같은 날짜 안에서 번호 큰 순(id DESC)이 자연스럽고, 랭킹이면 먼저 달성한
+          쪽을 앞에 두는 식이다. 중요한 건 우연에 맡기지 않고 정해두는 것이다.
+          정렬 키가 두 개 이상이면 앞 키가 동점일 때만 다음 키가 비교된다.
+        </p>
+
+        <h2>3. NULL은 어디에 붙는가 — DB마다 다르다</h2>
+        <p>
+          발송일 순으로 정렬하면 아직 발송하지 않은 주문, 즉 shipped_at이 NULL인
+          행이 어디에 붙을까. 답은 DB마다 다르다. NULL을 가장 작은 값으로 보는
+          DB와 가장 큰 값으로 보는 DB가 나뉘기 때문이다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">DB</th>
+                <th scope="col">NULL 취급</th>
+                <th scope="col">ASC일 때</th>
+                <th scope="col">DESC일 때</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>MySQL · SQLite · SQL Server</td>
+                <td>가장 작은 값</td>
+                <td>맨 앞</td>
+                <td>맨 뒤</td>
+              </tr>
+              <tr>
+                <td>PostgreSQL · Oracle</td>
+                <td>가장 큰 값</td>
+                <td>맨 뒤</td>
+                <td>맨 앞</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <pre><code>-- SQLite에서 발송일 오름차순: NULL 4건이 맨 앞에 온다
+SELECT id, shipped_at
+FROM orders
+ORDER BY shipped_at;
+
+-- 5 NULL / 6 NULL / 7 NULL / 8 NULL
+-- 1 2026-11-29 / 2 2026-12-04 / 3 2026-12-06 / 4 2026-12-11</code></pre>
+
+        <p>
+          같은 쿼리를 PostgreSQL에서 실행하면 NULL 4건이 맨 뒤로 간다. 개발 DB와
+          운영 DB가 다르면 "내 컴퓨터에서는 뒤에 있었는데요" 같은 일이 생긴다.
+          NULL 위치가 화면의 약속이면 기본값에 맡기지 말고 직접 지정한다.
+          PostgreSQL과 Oracle, SQLite는 <code>ORDER BY shipped_at DESC NULLS LAST</code>처럼
+          NULLS FIRST·NULLS LAST를 붙일 수 있다. MySQL과 SQL Server는 이 문법이
+          없어서, NULL인지 여부를 첫 번째 정렬 키로 만들어 우회한다.
+        </p>
+
+        <pre><code>-- 발송일 최신순, 미발송(NULL)은 맨 뒤 — MySQL·SQLite 공통 우회법
+SELECT id, shipped_at
+FROM orders
+ORDER BY shipped_at IS NULL, shipped_at DESC, id DESC;
+
+-- 4 2026-12-11 / 3 2026-12-06 / 2 2026-12-04 / 1 2026-11-29
+-- 8 NULL / 7 NULL / 6 NULL / 5 NULL</code></pre>
+
+        <p>
+          <code>shipped_at IS NULL</code>은 값이 있으면 0, NULL이면 1이 되어서
+          NULL 행 전체가 뒤로 밀린다. 반대로 미발송을 먼저 보여주고 싶으면 이 키에
+          DESC를 붙인다. 정렬 키에 식을 쓸 수 있다는 점을 이용하는 패턴이라,
+          다음 절의 상태 우선순위 정렬도 같은 원리다.
+        </p>
+
+        <h2>4. 방법 선택 가이드 — 어디서 정렬할 것인가</h2>
+        <p>
+          정렬 자체는 ORDER BY 한 줄이지만, 정렬을 DB에서 할지 앱에서 할지, 아예
+          정렬이 필요한지부터 갈리는 경우가 있다. 결과 행 수와 페이징 여부가
+          판단 기준이다.
+        </p>
+        <ul>
+          <li>
+            <strong>목록·랭킹·페이징은 DB에서 ORDER BY.</strong> 전체를 가져와 앱에서
+            정렬하면 데이터가 늘수록 전송량과 메모리가 같이 는다. 특히 페이징은
+            정렬한 뒤 잘라야 하므로, 정렬을 앱으로 미루면 전체 행을 다 가져와야
+            한다. 화면에 보이는 순서가 약속이면 DB 정렬이 기본이다.
+          </li>
+          <li>
+            <strong>이미 가져온 소량 데이터의 재정렬은 앱에서.</strong> 화면 안에서
+            컬럼 헤더를 눌러 오름·내림을 바꾸는 표처럼, 이미 손에 있는 수십 행을
+            다시 정렬하는 건 앱이 빠르다. 서버를 다시 부를 이유가 없다. 다만
+            페이징된 목록에서는 현재 페이지 안에서만 정렬되는 착시가 생기니,
+            전체 정렬인지 페이지 내 정렬인지 화면 문구로 구분한다.
+          </li>
+          <li>
+            <strong>인덱스 순서에 기대지 않는다.</strong> 기본키 인덱스를 타는 쿼리는
+            지금 번호순으로 나올 수 있지만, 그건 실행 계획의 우연이다. 조인이
+            붙거나 조건이 바뀌면 순서가 달라진다. 순서가 필요하면 인덱스가 있든
+            없든 ORDER BY를 적는다. 인덱스는 정렬을 빠르게 해줄 뿐, 순서를
+            약속해주지는 않는다.
+          </li>
+          <li>
+            <strong>집계 결과 정렬은 별칭으로.</strong> GROUP BY 결과는
+            <code>ORDER BY 건수 DESC</code>처럼 SELECT에서 만든 별칭으로 정렬할 수
+            있다. 정렬이 SELECT 뒤에 실행되기 때문이다. 상태별 건수 큰 순이면
+            완료 4건, 접수 3건, 취소 1건 순으로 나온다. 동점 그룹이 있을 수
+            있으니 기준 컬럼을 마지막 키로 붙여 고정한다.
+          </li>
+        </ul>
+
+        <pre><code>SELECT status, COUNT(*) AS 건수, SUM(amount) AS 금액
+FROM orders
+GROUP BY status
+ORDER BY 건수 DESC, status;
+
+-- 완료 4건 80000 / 접수 3건 25000 / 취소 1건 99000</code></pre>
+
+        <h2>5. 실전 패턴 3가지</h2>
+
+        <h3>패턴 1. 페이징 — 정렬이 흔들리면 페이지가 겹친다</h3>
+        <p>
+          페이징은 정렬한 결과를 LIMIT과 OFFSET으로 자르는 일이다. 정렬 순서가
+          실행마다 달라지면, 1페이지 마지막 행이 2페이지에 또 나오거나 어떤 행은
+          어느 페이지에도 안 나오는 일이 생긴다. 동점 키까지 고정하는 게
+          페이징의 전제 조건이다.
+        </p>
+
+        <pre><code>-- 최신순 2페이지 (한 페이지 3건)
+SELECT id, ordered_at
+FROM orders
+ORDER BY ordered_at DESC, id DESC
+LIMIT 3 OFFSET 3;
+
+-- 4 2026-12-10 / 3 2026-12-05 / 2 2026-12-03</code></pre>
+
+        <p>
+          주문일이 같은 행이 페이지 경계에 걸려도 id가 순서를 고정해주므로
+          겹침이 없다. OFFSET이 커지면 DB가 앞 행을 세면서 건너뛰느라 느려지는데,
+          그때는 마지막으로 본 행의 정렬 키 값을 조건으로 거는 커서 방식
+          (<code>WHERE (ordered_at, id) &lt; ('2026-12-05', 3)</code> 같은 형태)으로
+          바꾼다. 어느 방식이든 정렬 키가 고유해야 한다는 조건은 같다.
+        </p>
+
+        <h3>패턴 2. 상태 우선순위 — 접수 먼저, 취소는 맨 뒤</h3>
+        <p>
+          관리자 목록에서는 상태 이름순이 아니라 업무 우선순위로 정렬하고 싶을
+          때가 많다. 접수가 먼저, 완료가 다음, 취소는 맨 뒤 같은 순서다.
+          상태 문자열을 정렬하면 가나다순이 되어 원하는 순서와 어긋난다.
+          CASE로 우선순위 숫자를 만들어 정렬 키로 쓴다.
+        </p>
+
+        <pre><code>SELECT id, status, ordered_at
+FROM orders
+ORDER BY CASE status
+           WHEN '접수' THEN 0
+           WHEN '완료' THEN 1
+           ELSE 2
+         END,
+         ordered_at DESC, id DESC;
+
+-- 접수 7·6·5 / 완료 4·3·2·1 / 취소 8</code></pre>
+
+        <p>
+          ELSE 2를 두면 목록에 없는 새 상태가 생겨도 맨 뒤로 가서, 화면에서
+          사라지지는 않는다. 새 상태의 우선순위를 정하는 일을 잊으면 뒤에만
+          쌓이니, 상태 종류가 늘어나는 시점에 이 CASE도 같이 손본다. 우선순위가
+          자주 바뀌는 값이면 코드 테이블에 정렬 순서를 저장해 JOIN하는 쪽이
+          낫지만, 고정된 세 단계 정도면 CASE로 충분하다.
+        </p>
+
+        <h3>패턴 3. 상위 N건 — LIMIT 앞의 동점 경계</h3>
+        <p>
+          "금액 큰 순 상위 2건"은 정렬 후 LIMIT으로 자르면 된다. 완료 주문만
+          대상으로 하면 park 30,000원과 kim 25,000원이 나온다. 여기서 생각할
+          건 경계 동점이다. 2위와 같은 금액인 주문이 하나 더 있으면, LIMIT 2는
+          그중 하나만 임의로 보여준다.
+        </p>
+
+        <pre><code>SELECT id, customer, amount
+FROM orders
+WHERE status = '완료'
+ORDER BY amount DESC, id
+LIMIT 2;
+
+-- 4 park 30000 / 2 kim 25000</code></pre>
+
+        <p>
+          랭킹 화면이면 동점자를 함께 보여주는 게 맞을 수 있고, "최근 2건"처럼
+          건수 자체가 약속이면 자르는 게 맞다. 어느 쪽인지 정하지 않으면 동점이
+          생기는 날 화면이 설명 없이 한 명을 숨긴다. 동점을 함께 보여주려면
+          경계 금액을 먼저 구해 그 금액 이상을 다시 조회하는 식으로 쿼리를
+          나눈다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <ul>
+          <li>
+            <strong>숫자가 문자열이면 사전순으로 정렬된다.</strong> 가격을 문자열
+            컬럼에 넣으면 '10000', '800', '9000' 순으로 나온다. 첫 글자 '1'이
+            '8'보다 앞이라서, 10,000원이 800원보다 앞에 온다. 실제로 실행해본
+            결과다. 정렬 전에 <code>CAST(price AS INTEGER)</code>로 바꾸면
+            800, 9000, 10000 순이 되지만, 근본 해결은 컬럼 타입을 숫자로 두는
+            것이다. 콤마가 붙은 '10,000' 같은 문자열은 변환 자체가 깨질 수 있다.
+          </li>
+          <li>
+            <strong>날짜 문자열은 자릿수가 맞아야 정렬된다.</strong>
+            '2026-9-1', '2026-12-1', '2026-10-1'을 문자열로 정렬하면
+            10월, 12월, 9월 순이 된다. '9'가 '1'보다 뒤 글자이기 때문이다.
+            날짜 타입 컬럼을 쓰거나, 문자열이면 2026-09-01처럼 0을 채운 형식을
+            강제해야 문자열 정렬과 날짜 정렬이 같아진다.
+          </li>
+          <li>
+            <strong>대소문자 정렬은 DB 설정에 달렸다.</strong> 'Kim', 'choi',
+            'LEE'를 이름순으로 정렬하면 SQLite에서는 대문자가 앞이라 Kim, LEE,
+            choi 순이 나오지만, 대소문자를 구분하지 않는 MySQL 기본 설정에서는
+            choi, Kim, LEE 순이 된다. 같은 쿼리가 DB마다 다른 순서를 낸다.
+            대소문자를 무시하고 싶으면 <code>ORDER BY LOWER(customer)</code>처럼
+            기준을 명시한다. 한글 정렬도 컬럼의 문자 집합·정렬 규칙 설정에
+            따라 달라질 수 있다.
+          </li>
+          <li>
+            <strong>위치 번호 정렬은 깨지기 쉽다.</strong> <code>ORDER BY 2 DESC</code>는
+            SELECT의 두 번째 컬럼으로 정렬하라는 뜻이라 짧게 쓸 수 있지만,
+            SELECT 컬럼 순서를 바꾸는 순간 정렬 기준이 조용히 바뀐다. 별칭이나
+            컬럼명으로 적는 쪽이 안전하다.
+          </li>
+          <li>
+            <strong>정렬 키에 함수를 씌우면 인덱스를 못 탈 수 있다.</strong>
+            <code>ORDER BY LOWER(customer)</code>나 날짜를 잘라 정렬하는 식은
+            컬럼에 만든 인덱스의 순서를 그대로 쓸 수 없어서, 행이 많으면 정렬
+            비용이 커진다. 자주 쓰는 정렬이면 그 식에 맞는 인덱스를 따로
+            만들거나, 정렬용 컬럼을 저장해두는 쪽을 검토한다. 반대로 정렬
+            기준 컬럼에 인덱스가 있으면 DB가 정렬 단계를 생략할 수 있다.
+          </li>
+          <li>
+            <strong>무작위 정렬은 비싸다.</strong> <code>ORDER BY RAND()</code>
+            (SQLite는 RANDOM())는 모든 행에 난수를 붙여 정렬하므로 테이블이
+            클수록 느려진다. 추천 상품 몇 건을 뽑는 용도라면, 후보를 먼저
+            좁힌 뒤 무작위 정렬하거나 앱에서 섞는 쪽이 낫다.
+          </li>
+        </ul>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>ORDER BY 없이 순서 기대하기.</strong> 지금 날짜순으로 보여도
+            보장된 순서가 아니다. 필요한 순서는 직접 적는다.
+          </li>
+          <li>
+            <strong>동점 키 없이 페이징하기.</strong> 같은 날짜·같은 금액 행이
+            페이지 경계에서 겹치거나 빠진다. 마지막 키에 id를 붙인다.
+          </li>
+          <li>
+            <strong>NULL 위치를 기본값에 맡기기.</strong> DB마다 앞뒤가 반대라,
+            옮기거나 바꿀 때 화면이 뒤집힌다. NULLS LAST나 IS NULL 키로 고정한다.
+          </li>
+          <li>
+            <strong>문자열 컬럼을 숫자처럼 정렬하기.</strong> '10000'이 '800'보다
+            앞에 온다. 타입을 숫자로 두거나 변환해서 정렬한다.
+          </li>
+          <li>
+            <strong>상태를 이름순으로 정렬하기.</strong> 업무 우선순위와 가나다순은
+            다르다. CASE로 우선순위를 만들어 정렬한다.
+          </li>
+        </ol>
+
+        <h2>주의점</h2>
+        <ul>
+          <li>
+            <strong>순서가 약속이면 ORDER BY를 적는다.</strong> 인덱스나 입력
+            순서에 기대면 실행 계획이 바뀔 때 화면 순서도 바뀐다.
+          </li>
+          <li>
+            <strong>마지막 정렬 키는 고유하게.</strong> id를 붙여 동점을 없애면
+            새로고침과 페이징에서 순서가 흔들리지 않는다.
+          </li>
+          <li>
+            <strong>NULL 위치는 DB마다 반대다.</strong> MySQL·SQLite·SQL Server와
+            PostgreSQL·Oracle의 기본값이 다르니, 필요하면 직접 지정한다.
+          </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>Q. ORDER BY를 적으면 항상 느려지나요?</h3>
+        <p>
+          행 수가 적으면 체감할 수준이 아니다. 행이 많고 정렬 기준에 인덱스가
+          없으면 DB가 따로 정렬 단계를 거치는데, 그 비용은 목록 화면의 정확성과
+          맞바꿀 만하다. 자주 쓰는 정렬이면 기준 컬럼에 인덱스를 만들어 정렬
+          단계를 줄인다. 정렬을 빼서 빠르게 만드는 건 순서 약속을 깨는 일이라
+          마지막 수단이다.
+        </p>
+        <h3>Q. 정렬 기준 컬럼이 SELECT에 없어도 되나요?</h3>
+        <p>
+          일반 조회에서는 된다. 금액순으로 정렬하면서 고객명만 보여줄 수 있다.
+          다만 DISTINCT를 붙이거나 GROUP BY로 묶은 결과에서는, 결과 행에 없는
+          컬럼으로 정렬하면 DB에 따라 오류가 난다. 그럴 때는 정렬 기준을
+          SELECT에 넣거나 집계 함수로 감싼다.
+        </p>
+        <h3>Q. 최신순인데 같은 날짜가 많으면 어떻게 하나요?</h3>
+        <p>
+          날짜 뒤에 id DESC를 붙인다. 같은 날짜 안에서는 나중에 등록된 행이
+          앞에 와서, 최신순이라는 약속이 행 단위까지 이어진다. 등록 시각 컬럼이
+          있으면 그걸 첫 키로 쓰는 쪽이 더 정확하다.
+        </p>
+        <h3>Q. 한글 이름순 정렬이 사전 순서와 다르게 나와요.</h3>
+        <p>
+          컬럼의 문자 집합과 정렬 규칙(collation) 설정에 따라 한글 순서가
+          달라질 수 있다. DB와 컬럼 설정을 확인하고, 필요한 정렬 규칙을
+          ORDER BY에 명시하거나 컬럼 설정을 바꾼다. 앱에서 다시 정렬하는
+          방법도 있지만, 페이징이 걸린 목록이면 DB 쪽에서 맞추는 게 맞다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>화면 순서가 약속인 목록에 ORDER BY를 직접 적었는가</li>
+          <li>마지막 정렬 키에 id 같은 고유한 컬럼을 붙여 동점을 없앴는가</li>
+          <li>NULL이 앞뒤 어디에 와야 하는지 정하고, 필요하면 직접 지정했는가</li>
+          <li>정렬 기준 컬럼 타입이 숫자는 숫자, 날짜는 날짜로 되어 있는가</li>
+          <li>상태·등급처럼 우선순위가 있는 값은 CASE로 순서를 만들었는가</li>
+          <li>상위 N건에서 경계 동점을 어떻게 보여줄지 정했는가</li>
+          <li>페이징 쿼리의 정렬 키가 행마다 고유한가</li>
+        </ul>
+
+        <div class="related">
+          <h2>관련 글</h2>
+          <ul>
+            <li><a href="/blog/sql-group-by/">SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지</a></li>
+            <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
+            <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 한눈에 정리</a></li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <p>
+          © 2026 monopoint · <a href="/about/">까치머리</a>가 직접 쓰고 운영합니다.
+        </p>
+        <p>
+          <a href="/blog/">글</a> · <a href="/about/">소개</a> ·
+          <a href="/contact/">문의</a> · <a href="/privacy/">개인정보처리방침</a> ·
+          <a href="/terms/">이용약관</a> · <a href="/diary/">3년 다이어리</a>
+        </p>
+      </div>
+    </footer>
+    <script src="/assets/copy.js" defer></script>
+  </body>
+</html>
