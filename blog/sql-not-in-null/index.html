@@ -47,7 +47,7 @@
         "description": "NOT IN 목록에 NULL이 있으면 결과가 0건이 되는 이유와 NOT EXISTS로 바꾸는 법.",
         "inLanguage": "ko",
         "datePublished": "2026-12-08",
-        "dateModified": "2026-12-09",
+        "dateModified": "2026-12-27",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/sql-not-in-null/"
@@ -94,7 +94,7 @@
           탈퇴하지 않은 회원만 뽑으려 NOT IN을 썼는데 0건이 나왔다. 목록에 NULL이 하나라도
           있으면 NOT IN은 아무것도 안 내놓는다.
         </p>
-        <p class="meta-line">2026-12-08 · 까치머리</p>
+        <p class="meta-line">2026-12-08 · Updated 2026-12-27 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -109,8 +109,8 @@
 SELECT id FROM users WHERE id IN (1, 2, NULL);
 -- 1번 행만 나온다
 
--- 3은 목록에 없으니 안 나온다
-SELECT id FROM users WHERE id = 3;
+-- 3은 목록에 없으니 안 나온다 (NULL과 비교는 알 수 없음)
+SELECT id FROM users WHERE id IN (1, 2, NULL);
 -- id가 3인 행은 안 나온다</code></pre>
 
         <h2>2. NOT IN 함정 — NULL 하나면 결과 0건</h2>
@@ -190,6 +190,240 @@ WHERE id NOT IN (SELECT user_id FROM withdrawn WHERE user_id IS NOT NULL);</code
           </table>
         </div>
 
+        <h2>4. 방법 선택 가이드 — NOT IN을 그대로 써도 되는 경우</h2>
+        <p>
+          제외 조건을 쓰는 방법은 네 가지로 나눌 수 있다. 목록이 어디서 오는지, 목록 쪽
+          컬럼과 비교하는 쪽 컬럼에 <code>NULL</code>이 들어갈 수 있는지를 먼저 확인하면
+          고르기가 쉬워진다. 핵심은 <code>NULL</code>이 섞일 가능성을 쿼리 작성자가
+          통제할 수 있는가이다.
+        </p>
+        <ul>
+          <li>
+            <strong>목록을 직접 적고 NULL이 없을 때:</strong> <code>id NOT IN (1, 2)</code>처럼
+            그대로 써도 된다. 상태 코드 몇 개를 제외하는 경우처럼 목록이 코드에 고정돼
+            있으면 읽기도 쉽다. 다만 애플리케이션에서 만든 목록을 넣는다면 빈 목록일 때
+            <code>IN ()</code> 같은 빈 괄호가 만들어지지 않는지, 목록 안에
+            <code>NULL</code>이 섞이지 않는지 따로 막아야 한다.
+          </li>
+          <li>
+            <strong>서브쿼리 목록이고 컬럼이 NULL을 허용할 때:</strong>
+            <code>NOT EXISTS</code>를 기본값으로 쓴다. 탈퇴자, 차단 목록, 주문 기록처럼
+            다른 테이블을 뒤지는 제외 조건은 대부분 여기에 속한다. 서브쿼리 쪽에
+            <code>NULL</code> 행이 생겨도 결과가 통째로 비지 않는다.
+          </li>
+          <li>
+            <strong>NOT IN 형태를 유지하고 싶을 때:</strong> 서브쿼리에
+            <code>WHERE user_id IS NOT NULL</code>을 붙인다. 결과는
+            <code>NOT EXISTS</code>와 같아지지만, 이 한 줄을 빠뜨리는 순간 다시 0건이
+            된다. 컬럼에 <code>NOT NULL</code> 제약이 걸려 있어 <code>NULL</code>이
+            들어갈 수 없음이 보장될 때만 생략할 수 있다. 지금 데이터에
+            <code>NULL</code>이 없다는 사실만으로는 부족하다. 내일 들어오는 행 하나가
+            조회를 비울 수 있기 때문이다.
+          </li>
+          <li>
+            <strong>없는 쪽을 조인으로 찾을 때:</strong>
+            <code>LEFT JOIN ... WHERE 오른쪽 키 IS NULL</code>을 쓴다. 제외 여부와 함께
+            오른쪽 테이블의 다른 컬럼도 봐야 하거나, 이미 조인이 걸린 쿼리에 조건을
+            얹을 때 편하다. 이때 <code>IS NULL</code>을 거는 컬럼은 조인 키처럼
+            매칭된 행에서는 값이 있다고 보장되는 컬럼이어야 한다. 원래
+            <code>NULL</code>이 들어갈 수 있는 컬럼에 걸면 매칭된 행까지 없는 것으로
+            잘못 셀 수 있다.
+          </li>
+          <li>
+            <strong>두 결과 집합의 차집합이 필요할 때:</strong> <code>EXCEPT</code>를
+            쓴다. <code>SELECT id FROM users EXCEPT SELECT user_id FROM withdrawn</code>은
+            탈퇴자 목록에 <code>NULL</code>이 있어도 1, 3, 4를 돌려준다. 대신 중복 행이
+            하나로 합쳐지고, 비교하는 컬럼 수와 순서를 양쪽에서 맞춰야 한다. 회원
+            정보 전체를 가져오는 조회보다는 아이디 목록끼리 빼는 작업에 어울린다.
+          </li>
+        </ul>
+        <p>
+          성능은 방법 이름만으로 정해지지 않는다. 요즘 DB의 옵티마이저는
+          <code>NOT EXISTS</code>와 <code>LEFT JOIN ... IS NULL</code>을 안티 조인으로
+          바꿔 실행하는 경우가 많고, <code>NOT IN</code>도 조건이 맞으면 비슷하게
+          처리한다. 어느 쪽이든 서브쿼리 쪽 키에 인덱스가 있는지가 더 크게 작용하므로,
+          느리다면 실행 계획을 보고 인덱스부터 확인한다. <code>NULL</code> 때문에
+          결과가 비는 문제와 속도 문제는 따로 다뤄야 한다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+
+        <h3>패턴 1 — 주문이 없는 고객 찾기</h3>
+        <p>
+          회원 네 명 중 주문이 있는 사람은 1번과 2번뿐이고, 주문 테이블에는 고객을
+          알 수 없는 <code>NULL</code> 행도 하나 있다. 이 상태에서 주문 없는 고객을
+          <code>NOT IN</code>으로 찾으면 <code>NULL</code> 행 때문에 0건이 된다.
+          <code>NOT EXISTS</code>로 바꾸면 3번과 4번이 나온다.
+        </p>
+        <pre><code>CREATE TABLE users (id INT, name VARCHAR(10));
+INSERT INTO users VALUES (1, 'kim'), (2, 'lee'), (3, 'park'), (4, 'choi');
+
+CREATE TABLE orders (id INT, customer_id INT, amount INT);
+INSERT INTO orders VALUES
+  (1, 1, 30000), (2, 1, 15000), (3, 2, 5000), (4, NULL, 7000);
+
+-- NULL 행 때문에 0건
+SELECT id, name FROM users
+WHERE id NOT IN (SELECT customer_id FROM orders);
+
+-- 주문이 없는 park, choi만 나온다
+SELECT id, name FROM users u
+WHERE NOT EXISTS (
+  SELECT 1 FROM orders o WHERE o.customer_id = u.id
+);</code></pre>
+        <p>
+          주문이 여러 건인 kim도 결과에 중복으로 나오지 않는다.
+          <code>NOT EXISTS</code>는 맞는 행이 있는지만 보고 멈추는 조건이라, 오른쪽
+          테이블에 같은 키가 몇 번 나오든 왼쪽 행은 한 번만 나온다. 조인으로 같은
+          일을 할 때도 <code>IS NULL</code> 조건이 매칭된 행을 모두 걸러내므로
+          안티 조인 결과는 늘어나지 않는다. 중복이 늘어나는 쪽은
+          <code>IS NULL</code> 없이 조인한 결과를 그대로 세는 경우이다.
+        </p>
+
+        <h3>패턴 2 — 0건이 나왔을 때 NULL 행부터 세어 보기</h3>
+        <p>
+          제외 조회가 갑자기 0건이 되면 조건을 고치기 전에 목록 쪽
+          <code>NULL</code> 개수부터 센다. 개수가 0보다 크면 원인은 거의 확정이다.
+          그다음 <code>IS NOT NULL</code>을 붙인 버전과 <code>NOT EXISTS</code> 버전을
+          나란히 실행해 결과가 같은지 확인한다.
+        </p>
+        <pre><code>CREATE TABLE withdrawn (user_id INT);
+INSERT INTO withdrawn VALUES (2), (NULL);
+
+-- 원인 확인: 1이 나오면 NOT IN이 비는 이유가 설명된다
+SELECT COUNT(*) FROM withdrawn WHERE user_id IS NULL;
+
+-- 두 방법 모두 1, 3, 4
+SELECT id FROM users
+WHERE id NOT IN (SELECT user_id FROM withdrawn WHERE user_id IS NOT NULL);
+
+SELECT id FROM users u
+WHERE NOT EXISTS (
+  SELECT 1 FROM withdrawn w WHERE w.user_id = u.id
+);</code></pre>
+        <p>
+          진단이 끝나면 데이터 쪽도 손봐야 한다. 탈퇴자 테이블의 <code>user_id</code>가
+          비어 있는 행은 그 자체로 잘못 들어간 데이터일 가능성이 크다. 쿼리만
+          <code>NOT EXISTS</code>로 바꾸고 <code>NULL</code> 행을 그대로 두면, 다른
+          쿼리에서 같은 행이 또 문제를 일으킨다. 컬럼에 <code>NOT NULL</code> 제약을
+          걸 수 있는지도 같이 검토한다.
+        </p>
+
+        <h3>패턴 3 — 두 컬럼 조합이 없는 경우 찾기</h3>
+        <p>
+          매장마다 없는 상품을 찾는 것처럼 키가 두 컬럼이면 <code>NOT IN</code>으로
+          쓰기가 까다로워진다. 튜플 비교를 지원하는 DB도 있지만 문법과
+          <code>NULL</code> 처리가 DB마다 갈린다. <code>NOT EXISTS</code> 안에 두
+          조건을 모두 적으면 어느 DB에서도 같은 뜻으로 읽힌다.
+        </p>
+        <pre><code>CREATE TABLE store (id INT, name VARCHAR(10));
+INSERT INTO store VALUES (1, 'seoul'), (2, 'busan');
+
+CREATE TABLE product (id INT, name VARCHAR(10));
+INSERT INTO product VALUES (10, 'pen'), (20, 'note'), (30, 'cup');
+
+CREATE TABLE stock (store_id INT, product_id INT);
+INSERT INTO stock VALUES (1, 10), (1, 20), (2, 10);
+
+-- seoul-cup, busan-note, busan-cup
+SELECT s.name AS store_name, p.name AS product_name
+FROM store s
+CROSS JOIN product p
+WHERE NOT EXISTS (
+  SELECT 1 FROM stock st
+  WHERE st.store_id = s.id AND st.product_id = p.id
+)
+ORDER BY s.id, p.id;</code></pre>
+        <p>
+          상관 조건을 하나 빠뜨리면 결과가 크게 달라진다. 위 쿼리에서
+          <code>st.store_id = s.id</code>를 빼면 어느 매장에든 재고가 있는 상품은
+          모든 매장에서 있는 것으로 처리돼, 없는 조합이 실제보다 적게 나온다.
+          <code>NOT EXISTS</code>를 쓸 때는 바깥 테이블의 키가 서브쿼리 안에 전부
+          들어갔는지 확인하는 습관이 필요하다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <ul>
+          <li>
+            <strong>비교하는 쪽 값이 NULL이면 방법마다 결과가 갈린다.</strong> 상사
+            아이디가 비어 있는 회원을 보자. <code>manager_id NOT IN (2)</code>는 상사가
+            1번인 lee와 park만 돌려주고, 상사가 없는 kim은 빠진다.
+            <code>NULL</code>과 2의 비교가 알 수 없음이기 때문이다. 같은 조건을
+            <code>NOT EXISTS</code>로 쓰면 kim까지 나온다. 맞는 행이 없으니 존재하지
+            않는 것으로 처리되기 때문이다. 어느 쪽이 업무상 맞는지는 정해야 한다.
+            상사가 없는 회원을 포함하려면 <code>NOT EXISTS</code>를 쓰거나
+            <code>manager_id IS NULL OR manager_id NOT IN (2)</code>로 풀어 쓴다.
+          </li>
+          <li>
+            <strong>서브쿼리가 비어 있으면 NOT IN은 전부 통과시킨다.</strong> 탈퇴자가
+            한 명도 없으면 <code>id NOT IN (빈 목록)</code>은 모든 회원에게 참이 된다.
+            비교할 값이 없으니 다르다는 판단이 성립하기 때문이다. 반대로
+            <code>IN (빈 목록)</code>은 모두에게 거짓이라 0건이 된다. 목록이 비는
+            상황이 정상인지, 데이터가 아직 안 들어온 것인지 구분해야 한다.
+          </li>
+          <li>
+            <strong>IN도 맞는 값이 없으면 NULL 때문에 행을 버린다.</strong>
+            <code>3 IN (1, 2, NULL)</code>의 결과는 거짓과 다른 알 수 없음이다. 조회
+            결과에서는 거짓과 똑같이 빠지므로 평소에는 티가 나지 않는다. 다만
+            <code>CASE WHEN id IN (1, 2, NULL) THEN ... ELSE ... END</code>처럼
+            조건을 값으로 쓰는 자리에서는 알 수 없음이 <code>ELSE</code>로 떨어지는지
+            확인해야 한다.
+          </li>
+          <li>
+            <strong>문자열 목록은 타입과 대소문자 규칙을 탄다.</strong> 숫자 컬럼을
+            문자열 목록과 비교하면 DB가 값을 변환해 주기도 하고 오류를 내기도 한다.
+            문자열 컬럼끼리 비교할 때도 대소문자를 구분하는지는 DB와 컬럼 설정에
+            따라 다르다. 제외 목록이 애플리케이션에서 넘어온 문자열이라면, 쿼리에
+            넣기 전에 타입을 컬럼과 맞춰 두는 편이 안전하다.
+          </li>
+          <li>
+            <strong>서브쿼리가 컬럼을 두 개 돌려주면 오류가 난다.</strong>
+            <code>id NOT IN (SELECT user_id, reason FROM withdrawn)</code>은 비교
+            대상이 하나인데 목록 쪽 값이 두 개라 실행되지 않는다. 제외 기준이 두
+            컬럼이면 패턴 3처럼 <code>NOT EXISTS</code>로 옮긴다.
+          </li>
+          <li>
+            <strong>NOT EXISTS 안의 SELECT 목록은 결과에 영향을 주지 않는다.</strong>
+            <code>SELECT 1</code>이든 <code>SELECT *</code>이든 존재 여부만 본다.
+            관례대로 <code>SELECT 1</code>로 적어 두면 읽는 사람이 값을 가져오는
+            쿼리로 오해하지 않는다.
+          </li>
+        </ul>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>NULL을 허용하는 컬럼을 NOT IN 서브쿼리에 그대로 넣는다.</strong>
+            지금 <code>NULL</code>이 없어도 나중에 한 행이 들어오면 조회 전체가
+            0건이 된다. <code>NOT EXISTS</code>로 바꾸거나
+            <code>IS NOT NULL</code>을 붙이고, 가능하면 컬럼에
+            <code>NOT NULL</code> 제약을 건다.
+          </li>
+          <li>
+            <strong>= NULL이나 &lt;&gt; NULL로 NULL 행을 찾으려 한다.</strong>
+            <code>NULL</code>과의 비교는 참도 거짓도 아닌 상태라서 행이 걸러진다. 찾을
+            때는 <code>IS NULL</code>, 제외할 때는 <code>IS NOT NULL</code>을 쓴다.
+          </li>
+          <li>
+            <strong>LEFT JOIN에서 IS NULL을 거는 컬럼을 잘못 고른다.</strong> 조인
+            키가 아닌, 원래 <code>NULL</code>이 들어갈 수 있는 컬럼에 걸면 매칭된
+            행까지 없는 것으로 나온다. 오른쪽 테이블의 기본키처럼 매칭되면 값이
+            보장되는 컬럼에 건다.
+          </li>
+          <li>
+            <strong>왼쪽 값이 NULL인 행이 포함될 거라 기대한다.</strong>
+            <code>manager_id NOT IN (2)</code>는 상사가 없는 회원을 빼 버린다.
+            포함해야 한다면 <code>IS NULL OR</code>를 붙이거나
+            <code>NOT EXISTS</code>로 바꿔 의도를 드러낸다.
+          </li>
+          <li>
+            <strong>NOT EXISTS의 상관 조건을 빠뜨린다.</strong> 바깥 테이블 키와
+            연결하는 조건이 없으면 서브쿼리는 모든 행에 같은 답을 돌려준다. 오른쪽
+            테이블에 행이 하나라도 있으면 전체가 0건이 되고, 비어 있으면 전체가
+            나온다. 결과가 전부 아니면 전무로 나올 때는 이 자리부터 본다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -204,8 +438,53 @@ WHERE id NOT IN (SELECT user_id FROM withdrawn WHERE user_id IS NOT NULL);</code
           </li>
           <li>
             <strong>LEFT JOIN + IS NULL도 같은 결과를 낸다.</strong>
-            <code>NOT EXISTS</code>가 부담스러우면 <code>LEFT JOIN ... WHERE w.user_id IS NULL</code>로도 탈퇴하지 않은 회원만 뽑을 수 있다. 단, 조인 쪽에 중복 행이 있으면 결과가 늘어날 수 있다.
+            <code>NOT EXISTS</code>가 부담스러우면 <code>LEFT JOIN ... WHERE w.user_id IS NULL</code>로도 탈퇴하지 않은 회원만 뽑을 수 있다. 매칭된 행은 <code>IS NULL</code> 조건에 걸러지므로 조인 쪽 중복 때문에 결과가 늘어나지는 않는다.
           </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>NOT IN에 IS NOT NULL만 붙이면 NOT EXISTS와 완전히 같나요?</h3>
+        <p>
+          목록 쪽 <code>NULL</code>을 걷어낸 뒤에는 결과가 같아지는 경우가 대부분이다.
+          차이는 비교하는 쪽 값이 <code>NULL</code>일 때 생긴다.
+          <code>manager_id NOT IN (2)</code>는 상사가 없는 회원을 빼지만,
+          <code>NOT EXISTS</code>로 쓴 같은 조건은 그 회원을 포함한다. 왼쪽 컬럼이
+          <code>NULL</code>을 허용한다면 어느 쪽이 맞는지 먼저 정하고 방법을 고른다.
+        </p>
+        <h3>NOT EXISTS가 NOT IN보다 항상 빠른가요?</h3>
+        <p>
+          그렇지 않다. DB 옵티마이저가 두 형태를 비슷한 안티 조인으로 바꾸는 경우가
+          많고, 실제 속도는 서브쿼리 쪽 키의 인덱스와 데이터 양에 더 크게 좌우된다.
+          <code>NOT EXISTS</code>를 권하는 이유는 속도보다 <code>NULL</code>이 섞여도
+          결과가 비지 않는 안전성 때문이다. 느린 쿼리라면 실행 계획을 확인해
+          인덱스부터 본다.
+        </p>
+        <h3>목록에 NULL이 있는지 어떻게 확인하나요?</h3>
+        <p>
+          <code>SELECT COUNT(*) FROM withdrawn WHERE user_id IS NULL</code>로 개수를
+          센다. 0보다 크면 <code>NOT IN</code>이 0건이 되는 이유가 설명된다. 확인이
+          끝나면 쿼리를 고치는 데서 멈추지 말고, 그 <code>NULL</code> 행이 왜
+          들어왔는지와 컬럼에 <code>NOT NULL</code> 제약을 걸 수 있는지도 같이 본다.
+        </p>
+        <h3>IN 목록에 NULL이 있어도 괜찮은 이유는 무엇인가요?</h3>
+        <p>
+          <code>IN</code>은 하나라도 같으면 참이기 때문이다.
+          <code>1 IN (1, NULL)</code>은 첫 비교에서 참이 확정돼 행이 나온다. 맞는
+          값이 없을 때만 알 수 없음이 돼서 행이 빠지는데, 조회 결과만 놓고 보면
+          거짓일 때와 같아 보인다. <code>NOT IN</code>은 모든 값과 달라야 참이라서
+          <code>NULL</code> 하나가 전체를 알 수 없음으로 만든다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>제외 목록이 직접 적은 값인지 서브쿼리인지 구분했는가</li>
+          <li>서브쿼리 컬럼에 <code>NULL</code>이 들어갈 수 있으면 <code>NOT EXISTS</code>를 썼는가</li>
+          <li><code>NOT IN</code>을 유지한다면 <code>IS NOT NULL</code>이나 <code>NOT NULL</code> 제약이 있는가</li>
+          <li>비교하는 쪽 값이 <code>NULL</code>인 행을 포함할지 정했는가</li>
+          <li>목록이 비어 있을 때 결과가 전부인지 0건인지 확인했는가</li>
+          <li><code>LEFT JOIN</code>에서 <code>IS NULL</code>을 조인 키에 걸었는가</li>
+          <li><code>NOT EXISTS</code> 안에 바깥 테이블 키와의 상관 조건이 전부 들어갔는가</li>
+          <li>0건이 나왔을 때 목록 쪽 <code>NULL</code> 개수부터 세어 봤는가</li>
         </ul>
 
         <div class="related">
@@ -213,6 +492,7 @@ WHERE id NOT IN (SELECT user_id FROM withdrawn WHERE user_id IS NOT NULL);</code
           <ul>
             <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
             <li><a href="/blog/sql-inner-left-join/">SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</a></li>
+            <li><a href="/blog/sql-group-by/">SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지</a></li>
           </ul>
         </div>
       </article>
