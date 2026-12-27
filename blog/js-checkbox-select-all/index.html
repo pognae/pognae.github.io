@@ -47,7 +47,7 @@
         "description": "전체 선택 체크박스로 목록을 한 번에 켜고 끄는 법, 개별 해제 동기화, indeterminate 중간 상태.",
         "inLanguage": "ko",
         "datePublished": "2026-12-08",
-        "dateModified": "2026-12-15",
+        "dateModified": "2026-12-28",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-checkbox-select-all/"
@@ -94,7 +94,7 @@
           목록이 길면 체크박스를 하나씩 누르기 힘들다. 위에 '전체 선택' 체크박스 하나를 두고,
           아래 체크박스들을 한 번에 켜고 끄는 방법이다.
         </p>
-        <p class="meta-line">2026-12-08 · Updated 2026-12-15 · 까치머리</p>
+        <p class="meta-line">2026-12-08 · Updated 2026-12-28 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -281,6 +281,9 @@ items.forEach((item) => item.addEventListener('change', syncSelectAll));</code><
           눌러 빈 요청이 나가는 일을 막을 수 있다. 합계 계산에 쓰는 가격은 화면에 보이는
           <code>data-price</code> 같은 숫자 원본에서 읽어야 한다. 쉼표가
           들어간 표시 문자열을 다시 숫자로 바꾸는 코드는 쉼표 처리에서 실수하기 쉽다.
+          합계에 콤마를 찍어 보여주거나 붙여넣은 금액을 숫자로 되돌리는 방법은
+          <a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기</a>에
+          정리했다.
         </p>
 
         <h3>패턴 2. 약관 동의 — 필수 항목만으로 버튼 열기</h3>
@@ -466,6 +469,7 @@ function addItem(label) {
           <ul>
             <li><a href="/blog/js-classlist-toggle/">JS classList.toggle로 클래스 켜고 끄기 — 두 번째 인자로 강제 지정까지</a></li>
             <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
+            <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
           </ul>
         </div>
       </article>

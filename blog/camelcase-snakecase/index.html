@@ -47,7 +47,7 @@
         "description": "replace 정규식으로 camelCase와 snake_case를 오가는 함수와 약어 처리, SQL 대소문자 변환 방법.",
         "inLanguage": "ko",
         "datePublished": "2026-12-05",
-        "dateModified": "2026-12-16",
+        "dateModified": "2026-12-28",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/camelcase-snakecase/"
@@ -96,7 +96,7 @@
           API 응답은 <code>snake_case</code>, 화면 코드는 <code>camelCase</code>. 매번 손으로 고치지
           말고 함수 하나를 두고 쓴다. 라이브러리 없이 <code>replace</code> 정규식만으로 된다.
         </p>
-        <p class="meta-line">2026-12-05 · Updated 2026-12-16 · 까치머리</p>
+        <p class="meta-line">2026-12-05 · Updated 2026-12-28 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -215,7 +215,10 @@ SELECT REGEXP_REPLACE('userName', '([a-z0-9])([A-Z])', '$1_$2');</code></pre>
           <code>user_name</code>과 <code>userName</code>이 섞이면 검색도 안 되고, 오타가 나도
           <code>undefined</code>로 조용히 지나간다. 반대로 서버로 보낼 때는 요청을 만드는 한 곳에서
           <code>toSnake</code>로 되돌린다. 변환 지점을 입구와 출구 두 곳으로 몰아두면, 중간 코드는
-          한 가지 규칙만 알면 된다.
+          한 가지 규칙만 알면 된다. 예를 들어 <code>total_price</code>를
+          <code>totalPrice</code>로 바꾼 뒤 화면에 보여줄 때는 숫자 원본에
+          <a href="/blog/js-number-comma/">천 단위 콤마</a>를 찍어 표시하고, 계산에는
+          콤마 없는 숫자를 그대로 쓴다.
         </p>
         <p>
           이름 하나만 바꾸는 경우와 객체 키 전체를 바꾸는 경우도 나눠 생각한다. 변수명 하나,
@@ -413,6 +416,7 @@ toCamel('__user__name__'); // 'UserName__'</code></pre>
           <ul>
             <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준</a></li>
             <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+            <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
           </ul>
         </div>
       </article>

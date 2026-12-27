@@ -47,7 +47,7 @@
         "description": "toLocaleString()으로 콤마 찍기, 정규식으로 직접 찍기, 콤마를 지우고 Number()로 바꾸는 법.",
         "inLanguage": "ko",
         "datePublished": "2026-12-07",
-        "dateModified": "2026-12-12",
+        "dateModified": "2026-12-28",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-number-comma/"
@@ -94,7 +94,7 @@
           1000000을 화면에 1,000,000으로 보여주려면 toLocaleString() 한 줄이면 된다. 다시
           숫자로 바꿀 때는 콤마를 지우고 Number()로 바꾼다.
         </p>
-        <p class="meta-line">2026-12-07 · Updated 2026-12-12 · 까치머리</p>
+        <p class="meta-line">2026-12-07 · Updated 2026-12-28 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -455,6 +455,114 @@ comma(1000);       // '1,000'</code></pre>
           </li>
         </ol>
 
+        <h2>8. 붙여넣은 금액을 숫자로 되돌리기 — 표시와 저장 분리</h2>
+        <p>
+          실제 화면에서는 사용자가 직접 친 값만 들어오지 않는다. 엑셀이나 문자, 다른
+          쇼핑몰 주문 내역에서 복사한 금액이 그대로 붙여넣어진다. 그 값에는 통화 기호와
+          단위, 전각 숫자가 섞여 있을 수 있다. 콤마만 지우는 코드는 이런 입력을 조용히
+          잘못 읽는다.
+        </p>
+
+        <h3>콤마 위치까지 검사하고 읽는다</h3>
+        <p>
+          콤마를 무조건 지우면 <code>'12,34'</code>는 1234가 되고
+          <code>'1,00,000'</code>은 100000이 된다. 둘 다 세 자리 묶음 규칙에 어긋난
+          입력이다. 오타인지 다른 나라 표기인지 코드가 임의로 정하면 금액이 달라진다.
+          읽을 수 없는 값은 <code>NaN</code>으로 돌려주고 화면에서 다시 입력하게 하는
+          편이 안전하다.
+        </p>
+        <p>
+          회계 자료에서는 음수를 <code>(1,200)</code>처럼 괄호로 적기도 한다. 전각
+          숫자 <code>２５，０００</code>은 <code>normalize('NFKC')</code>를 거치면
+          반각 <code>25,000</code>이 된다. 통화 기호와 단위를 걷어낸 뒤, 콤마 묶음이
+          맞는지 정규식으로 검사하고 마지막에 숫자로 바꾼다.
+        </p>
+
+        <pre><code>function parseMoney(s) {
+  if (typeof s !== 'string') return NaN;
+  let t = s.normalize('NFKC').trim();
+  const negative = /^\(.*\)$/.test(t.replace(/[₩원\s]/g, ''));
+  t = t.replace(/[₩원\s]/g, '').replace(/^\((.*)\)$/, '$1');
+  if (negative &amp;&amp; t.startsWith('-')) return NaN;
+  const grouped = /^-?\d{1,3}(,\d{3})*(\.\d+)?$/;
+  const plain = /^-?\d+(\.\d+)?$/;
+  if (!grouped.test(t) &amp;&amp; !plain.test(t)) return NaN;
+  const n = Number(t.replaceAll(',', ''));
+  return negative ? -n : n;
+}
+
+parseMoney('₩25,000원');   // 25000
+parseMoney('(1,200)');     // -1200
+parseMoney('２５，０００');  // 25000
+parseMoney(' 1,234.50 ');  // 1234.5
+parseMoney('12,34');       // NaN ← 묶음이 틀렸다
+parseMoney('');            // NaN ← 빈 입력과 0을 구분한다</code></pre>
+
+        <p>
+          빈 문자열을 <code>NaN</code>으로 돌려주는 점도 중요하다. 3절에서 본 것처럼
+          <code>Number('')</code>은 0이다. 미입력과 실제 0원을 구분해야 하는 폼에서는
+          빈 값을 0으로 바꾸는 순간 검증이 무너진다. 호출하는 쪽에서
+          <code>Number.isNaN()</code>으로 걸러 오류 문구를 보여준다.
+        </p>
+        <p>
+          이 함수가 모든 나라 표기를 읽는 만능 파서는 아니다. 독일식
+          <code>1.234,50</code>은 점이 천 단위 구분자이고 콤마가 소수점이라 위 정규식에
+          걸려 <code>NaN</code>이 된다. 지원할 입력 형식을 먼저 정하고, 정하지 않은
+          형식은 거부하는 쪽이 금액 화면에서는 맞다.
+        </p>
+
+        <h3>표시 문자열을 저장하지 않는다</h3>
+        <p>
+          콤마가 찍힌 문자열은 화면 표시용이다. 서버로 보내거나 다시 계산할 원본은 숫자
+          하나로 따로 들고 있는다. 표시 문자열을 저장해 두면 정렬부터 어긋난다.
+          문자열 정렬에서는 <code>'9,000'</code>이 <code>'10,000'</code>보다 뒤에
+          온다. 첫 글자 <code>9</code>가 <code>1</code>보다 크기 때문이다.
+        </p>
+        <p>
+          장바구니 합계도 같은 원칙이다. 화면 글자를 긁어 숫자로 되돌리지 말고,
+          <code>data-price</code> 같은 숫자 원본이나 상태 객체의 가격을 더한다. 표시
+          형식은 마지막 한 번, 화면에 넣을 때만 입힌다. 그래야 통화 기호나 소수 자릿수
+          정책이 바뀌어도 계산 코드는 건드리지 않는다.
+        </p>
+
+        <h3>축약·퍼센트·부호도 Intl 옵션으로</h3>
+        <p>
+          조회수나 매출처럼 큰 수는 축약 표기가 읽기 편하다.
+          <code>notation: 'compact'</code>를 주면 한국어 단위로 줄여준다. 퍼센트와
+          단위, 양수 부호도 문자열을 직접 붙이지 말고 옵션으로 맡긴다. 직접 붙이면
+          음수 부호 위치와 반올림 자릿수가 화면마다 달라진다.
+        </p>
+
+        <pre><code>const compact = new Intl.NumberFormat('ko-KR', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+compact.format(12345678); // '1234.6만'
+
+new Intl.NumberFormat('ko-KR', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+}).format(0.1234); // '12.3%'
+
+new Intl.NumberFormat('ko-KR', {
+  signDisplay: 'always',
+}).format(1200); // '+1,200'</code></pre>
+
+        <p>
+          축약 표기는 정확한 금액을 보여주는 자리에 쓰지 않는다. 결제 금액과 잔액은
+          전체 자릿수를 보여주고, 축약은 목록의 조회수처럼 대략의 크기가 중요한 자리에만
+          쓴다. 퍼센트는 0.1234처럼 비율 값을 넣어야 한다. 이미 12.34인 값을 넣으면
+          1,234%로 표시된다.
+        </p>
+        <p>
+          6절에서 본 큰 정수 문제도 표시 단계에서는 길이 있다. 16자리를 넘는 정수는
+          <code>BigInt</code>로 들고 있으면 끝자리까지 정확히 찍힌다.
+          <code>(123456789012345678n).toLocaleString('ko-KR')</code>은
+          <code>123,456,789,012,345,678</code>을 그대로 돌려준다. 다만 서버 응답이
+          이미 일반 숫자로 내려온 뒤라면 잃은 정밀도는 되돌릴 수 없다. 큰 정수는
+          문자열이나 <code>BigInt</code>로 받는 단계부터 정해야 한다.
+        </p>
+
         <h2>FAQ</h2>
         <p>
           <strong><code>toLocaleString()</code>과 <code>Intl.NumberFormat</code> 중 뭐가
@@ -479,12 +587,26 @@ comma(1000);       // '1,000'</code></pre>
           넘는 정수는 <code>BigInt</code>나 문자열로 다룬다.
         </p>
 
+        <p>
+          <strong>엑셀에서 복사한 '₩25,000원'도 숫자로 바꿀 수 있나요?</strong><br />
+          통화 기호와 단위를 걷어내고 콤마 묶음을 검사한 뒤 바꾸면 된다. 8절의
+          <code>parseMoney</code>가 그 순서다. 묶음이 틀린 값은 임의로 고치지 말고
+          <code>NaN</code>으로 거부해 다시 입력하게 한다.
+        </p>
+        <p>
+          <strong>콤마 찍힌 문자열을 그대로 저장해도 되나요?</strong><br />
+          표시용으로만 쓴다. 저장과 정렬, 계산은 숫자 원본으로 하고 화면에 넣을 때만
+          포맷한다. 문자열로 저장하면 <code>'9,000'</code>이 <code>'10,000'</code>보다
+          뒤로 정렬되는 문제가 생긴다.
+        </p>
         <h2>체크리스트</h2>
         <ul>
           <li>로케일 <code>'ko-KR'</code>과 소수 자릿수 옵션을 명시했는가</li>
           <li>계산 전에 <code>replaceAll(',', '')</code>으로 콤마를 지우고 <code>Number()</code>로 바꿨는가</li>
           <li>소수·음수·빈 입력이 들어올 때를 처리했는가</li>
           <li>금액 입력창에서 포맷 후 커서 위치를 복원했는가</li>
+          <li>붙여넣은 금액은 콤마 묶음까지 검사하고, 빈 입력과 0을 구분했는가</li>
+          <li>표시 문자열과 숫자 원본을 분리해 저장·정렬·계산에 원본을 쓰는가</li>
           <li>새 코드는 직접 실행해서 결과를 확인했는가</li>
         </ul>
 
@@ -493,6 +615,7 @@ comma(1000);       // '1,000'</code></pre>
           <ul>
             <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
             <li><a href="/blog/js-date-format/">자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</a></li>
+            <li><a href="/blog/js-checkbox-select-all/">JS 체크박스 전체 선택/해제 — indeterminate 중간 상태까지</a></li>
           </ul>
         </div>
       </article>

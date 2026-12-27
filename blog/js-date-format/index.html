@@ -47,7 +47,7 @@
         "description": "Date 객체를 YYYY-MM-DD HH:mm:ss 문자열로 만드는 함수와 UTC 시차 주의점.",
         "inLanguage": "ko",
         "datePublished": "2026-12-06",
-        "dateModified": "2026-12-13",
+        "dateModified": "2026-12-28",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-date-format/"
@@ -94,7 +94,7 @@
           라이브러리 없이 네 줄이면 끝난다. 대신 <code>toISOString()</code>과 UTC 때문에 날짜가 하루
           어긋나는 자리가 세 군데 있다.
         </p>
-        <p class="meta-line">2026-12-06 · Updated 2026-12-13 · 까치머리</p>
+        <p class="meta-line">2026-12-06 · Updated 2026-12-28 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -366,6 +366,14 @@ isNaN(d.getTime());  // true ← 이걸로 걸러낸다</code></pre>
           쓰고 자정이 00시로 나오는지 확인한다.
         </p>
 
+        <p>
+          날짜의 월·일처럼 자릿수를 맞추는 일과 금액에 천 단위 콤마를 찍는 일은 쓰는
+          도구가 다르다. 앞쪽은 <code>padStart</code>, 뒤쪽은
+          <a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기</a>에서
+          다룬 <code>toLocaleString('ko-KR')</code>이다. 둘 다 표시용 문자열을 만드는
+          단계에서만 쓰고, 원본 값은 날짜와 숫자로 따로 들고 있는다.
+        </p>
+
         <h2>체크리스트</h2>
         <ul>
           <li>표시용인지 저장용인지 정했는가. 저장은 <code>toISOString()</code>, 표시는 로컬 포맷이다.</li>
@@ -383,6 +391,7 @@ isNaN(d.getTime());  // true ← 이걸로 걸러낸다</code></pre>
             <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 정리</a></li>
             <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</a></li>
             <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
+            <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
           </ul>
         </div>
       </article>
