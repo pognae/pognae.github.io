@@ -47,7 +47,7 @@
         "description": "SUBSTRING은 DB마다 문법이 조금씩 다르고, 합치기는 CONCAT이 되는 DB와 ||가 되는 DB가 따로 있다. MySQL·PostgreSQL·SQL Server·Oracle·SQLite 비교.",
         "inLanguage": "ko",
         "datePublished": "2026-12-09",
-        "dateModified": "2026-12-09",
+        "dateModified": "2026-12-29",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/sql-substring-concat/"
@@ -94,7 +94,7 @@
           이름 자르고 붙이는 쿼리를 다른 DB로 옮겼더니 안 된다. 자르기는 SUBSTRING인데
           시작 위치 세는 법이 다르고, 합치기는 CONCAT이 되는 DB와 ||가 되는 DB가 따로 있다.
         </p>
-        <p class="meta-line">2026-12-09 · 까치머리</p>
+        <p class="meta-line">2026-12-09 · Updated 2026-12-29 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -146,8 +146,9 @@ SELECT CONCAT_WS('-', '010', NULL, '5678');   -- '010-5678' (NULL 건너뜀)
 -- SQL Server: NULL은 빈 문자열로 취급
 SELECT CONCAT('홍', NULL, '동');            -- '홍동'
 
--- PostgreSQL: CONCAT도 되고, NULL이 있으면 전체 NULL
-SELECT CONCAT('홍', NULL, '동');            -- NULL</code></pre>
+-- PostgreSQL: concat은 NULL을 건너뛴다. ||는 NULL이면 전체 NULL
+SELECT CONCAT('홍', NULL, '동');            -- '홍동'
+SELECT '홍' || NULL || '동';                -- NULL</code></pre>
 
         <p>
           오라클의 <code>CONCAT</code>은 인자를 <strong>2개까지만</strong> 받는다. 세 개
@@ -220,6 +221,236 @@ SELECT CONCAT('서울', '특별시');</code></pre>
           </table>
         </div>
 
+        <h2>4. 방법 선택 가이드 — 자를 위치를 아는가, 구분자를 찾는가</h2>
+        <p>
+          문자열을 자르는 쿼리는 겉보기보다 갈래가 많다. 먼저 정할 것은
+          <strong>자를 위치가 고정돼 있는가, 구분자의 위치를 찾아야 하는가</strong>다.
+          전화번호 앞 세 자리, 주문번호 앞 두 글자처럼 자리가 정해진 값은
+          <code>SUBSTRING</code>이나 <code>substr</code>에 숫자를 그대로 적으면 된다.
+          이메일 도메인, 파일 확장자처럼 구분자가 어디 있는지 모르는 값은 위치를 찾는
+          함수부터 써야 한다. 이 둘을 섞으면 데이터 형식이 조금만 달라져도 조용히
+          틀린 값이 나온다.
+        </p>
+        <ul>
+          <li>
+            <strong>고정 위치 자르기.</strong> <code>substr(전화번호, 1, 3)</code>처럼
+            시작과 길이를 적는다. MySQL·PostgreSQL·SQL Server에는 앞부분만 자르는
+            <code>LEFT</code>와 뒷부분만 자르는 <code>RIGHT</code>도 있어서
+            <code>RIGHT(카드번호, 4)</code>처럼 의도가 바로 읽힌다. Oracle과 SQLite에는
+            이 두 함수가 없으므로 <code>substr(카드번호, -4)</code>처럼 음수 시작
+            위치로 뒤에서 센다. 단, SQL Server의 <code>SUBSTRING</code>은 음수를
+            뒤에서 세는 뜻으로 받지 않으니 그 DB에서는 <code>RIGHT</code>를 쓰는 편이
+            안전하다.
+          </li>
+          <li>
+            <strong>구분자 위치 찾기.</strong> MySQL·Oracle·SQLite는
+            <code>INSTR</code>, PostgreSQL은 <code>POSITION('@' IN email)</code>,
+            SQL Server는 <code>CHARINDEX('@', email)</code>를 쓴다. 이름은 달라도
+            공통점이 하나 있다. <strong>찾지 못하면 0을 돌려준다.</strong> 그래서
+            위치에 1을 더해 자르는 코드는 구분자가 없는 행에서 문자열 전체를
+            돌려주는 쪽으로 조용히 기울어진다. 5절 첫 패턴에서 이 경우를 따로
+            가른다.
+          </li>
+          <li>
+            <strong>구분자로 쪼개기.</strong> MySQL의
+            <code>SUBSTRING_INDEX(파일명, '.', -1)</code>은 마지막 점 뒤를 한 번에
+            준다. PostgreSQL의 <code>split_part(email, '@', 2)</code>는 두 번째
+            조각을 준다. 짧고 읽기 쉽지만, 구분자가 없을 때의 결과가 서로 다르다.
+            <code>SUBSTRING_INDEX</code>는 원본 전체를, <code>split_part</code>는
+            빈 문자열을 돌려준다. 확장자가 없는 파일에서 파일명 전체가 확장자로
+            잡히는 사고는 여기서 나온다.
+          </li>
+          <li>
+            <strong>합치기.</strong> 조각 수가 고정돼 있고 NULL이 섞일 수 있으면
+            NULL 취급을 먼저 정한다. MySQL <code>CONCAT</code>과
+            <code>||</code>(PostgreSQL·Oracle·SQLite)는 NULL이 하나라도 있으면
+            결과 전체가 NULL이 된다. 반면 SQL Server <code>CONCAT</code>과
+            PostgreSQL <code>concat</code>은 NULL을 빈 문자열처럼 건너뛴다.
+            구분자로 잇는 주소·태그 목록은 MySQL·PostgreSQL의
+            <code>CONCAT_WS</code>가 NULL 조각을 건너뛰어 주지만, 빈 문자열
+            조각은 건너뛰지 않는다. 이 차이가 6절의 이중 구분자 함정으로 이어진다.
+          </li>
+          <li>
+            <strong>여러 행을 한 문자열로 합치기.</strong> 이 글의 합치기는 한 행
+            안의 조각을 잇는 것이다. 주문 상품명을 쉼표로 이어 한 칸에 보여 주는
+            일은 다른 함수다. MySQL은 <code>GROUP_CONCAT</code>, PostgreSQL과
+            SQLite는 <code>string_agg</code>·<code>group_concat</code>, SQL Server는
+            <code>STRING_AGG</code>를 쓴다. <code>CONCAT</code>으로 행을 합치려
+            하면 마지막 행 값만 남거나 오류가 나니, 행 방향인지 열 방향인지부터
+            구분한다.
+          </li>
+        </ul>
+        <p>
+          한 가지 더, 자른 결과를 <code>WHERE</code> 조건으로 쓰는 경우다.
+          <code>WHERE substr(order_no, 1, 2) = 'KR'</code>처럼 컬럼에 함수를 씌우면
+          보통 그 컬럼의 인덱스를 그대로 타지 못해 전체를 훑게 된다. 조회가 잦은
+          앞자리라면 접두사를 별도 컬럼이나 생성 컬럼으로 빼 두는 쪽이 낫고,
+          가끔 쓰는 리포트 쿼리라면 함수로 잘라도 충분하다. 자르기 자체는 싸지만
+          모든 행에 적용하는 순간 비용이 달라진다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+        <h3>패턴 1. 이메일 도메인 뽑기 — @가 없는 행을 따로 가르기</h3>
+        <p>
+          1절의 도메인 예제는 <code>@</code>가 있는 행만 생각한 코드다. 실제
+          데이터에는 빈 값, 잘못 입력된 주소, <code>@</code> 없는 아이디만 들어간
+          행이 섞인다. 위치 함수가 0을 돌려주면 <code>substr(email, 1)</code>이
+          되어 아이디 전체가 도메인인 척 집계에 들어간다. 도메인별 회원 수를 세는
+          쿼리라면 이 행들이 가짜 도메인을 만든다. 위치를 먼저 검사해 없으면
+          NULL로 떨어뜨리는 편이 집계에서 걸러 내기 쉽다.
+        </p>
+        <pre><code>-- SQLite / MySQL 계열 (instr)
+SELECT email,
+       CASE WHEN instr(email, '@') &gt; 0
+            THEN substr(email, instr(email, '@') + 1)
+       END AS domain
+FROM users;
+-- 'kim@example.com' -&gt; 'example.com'
+-- 'no-at-sign'      -&gt; NULL (전체 문자열이 도메인으로 잡히지 않음)
+-- NULL              -&gt; NULL</code></pre>
+        <p>
+          PostgreSQL이면 <code>position('@' in email)</code>, SQL Server면
+          <code>CHARINDEX('@', email)</code>로 바꿔 같은 모양을 만든다. 도메인을
+          소문자로 모아 세려면 <code>lower(...)</code>를 씌우되, 대소문자를
+          구분하지 않는 콜레이션에서는 이미 같은 값으로 묶일 수 있으니 DB 설정을
+          먼저 확인한다. <code>@</code>가 두 개 들어간 주소는 첫 번째 위치 기준
+          으로 잘리므로, 엄격한 검증이 필요하면 자르기 전에 형식 검사부터 한다.
+        </p>
+
+        <h3>패턴 2. 전화번호 마스킹 — 하이픈을 먼저 지우고 자르기</h3>
+        <p>
+          전화번호는 <code>010-1234-5678</code>로 저장된 행과
+          <code>01012345678</code>로 저장된 행이 섞이기 쉽다. 하이픈이 있는 쪽에
+          맞춰 다섯 번째 자리부터 자르면 하이픈 없는 행에서는 한 자리씩 밀린다.
+          자르기 전에 구분자를 지워 길이를 통일하면 위치 계산이 단순해진다.
+          가운데 네 자리를 가리는 마스킹은 그다음에 붙인다.
+        </p>
+        <pre><code>-- SQLite: 하이픈 제거 후 앞 3자리 + 마스킹 + 뒤 4자리
+SELECT phone,
+       substr(replace(phone, '-', ''), 1, 3) || '-****-' ||
+       substr(replace(phone, '-', ''), -4) AS masked
+FROM users;
+-- '010-1234-5678' -&gt; '010-****-5678'
+-- '01012345678'   -&gt; '010-****-5678' (같은 결과)</code></pre>
+        <p>
+          주의할 것은 국가번호다. <code>+82 10-1234-5678</code>처럼 저장된 값은
+          하이픈만 지워도 앞자리가 <code>+82</code>로 잡히고 전체 길이가 달라진다.
+          입력 경로가 여럿이면 저장 시점에 한 가지 형식으로 정규화해 두는 편이
+          조회 쿼리마다 경우를 나누는 것보다 낫다. 마스킹처럼 보여 주는 용도라면
+          자른 뒤 길이가 기대와 다를 때 원본을 그대로 노출하지 않도록, 길이가
+          모자란 값은 통째로 가리는 분기를 함께 둔다.
+        </p>
+
+        <h3>패턴 3. 선택 항목 이어 붙이기 — NULL과 빈 문자열을 같은 취급으로</h3>
+        <p>
+          주소의 상세 항목, 이름 뒤 부서명처럼 있을 수도 없을 수도 있는 조각을
+          붙일 때 가장 흔한 사고는 구분자만 남는 것이다. <code>서울--강남구</code>
+          처럼 하이픈이 두 번 찍히거나, 이름 뒤에 빈 괄호가 붙는다. 원인은 대개
+          NULL과 빈 문자열이 섞여 들어오는 것이다. <code>CONCAT_WS</code>는 NULL만
+          건너뛰고 빈 문자열은 조각으로 세기 때문이다. 붙이기 전에 빈 문자열을
+          NULL로 바꿔 두면 한 가지 규칙으로 정리된다.
+        </p>
+        <pre><code>-- MySQL: 빈 문자열을 NULL로 바꿔 CONCAT_WS가 건너뛰게 한다
+SELECT CONCAT_WS('-', city, NULLIF(TRIM(detail), ''), district) AS address
+FROM users;
+-- city='서울', detail='',   district='강남구' -&gt; '서울-강남구'
+-- city='서울', detail=NULL, district='강남구' -&gt; '서울-강남구'
+-- city='서울', detail='역삼동', district='강남구' -&gt; '서울-역삼동-강남구'</code></pre>
+        <p>
+          <code>CONCAT_WS</code>가 없는 DB에서는 <code>CASE</code>로 조각마다
+          구분자를 붙일지 정한다. 예를 들어 SQLite에서 부서명이 있을 때만 괄호를
+          붙이려면 <code>name || CASE WHEN dept IS NOT NULL AND dept &lt;&gt; ''
+          THEN ' (' || dept || ')' ELSE '' END</code>처럼 쓴다. 길어 보이지만
+          NULL 전파에 기대지 않으므로 DB를 옮겨도 결과가 같다. 반대로 조각이
+          전부 필수값이라면 이런 분기는 오히려 읽기만 어렵게 하니, 선택 항목이
+          실제로 섞이는 자리에서만 쓴다.
+        </p>
+
+        <h2>6. 함정 심화</h2>
+        <p>
+          <strong>시작 위치 0의 결과가 DB마다 다르다.</strong> 첫 글자를 0으로
+          적으면 MySQL <code>SUBSTRING('hello', 0, 3)</code>은 빈 문자열을 준다.
+          PostgreSQL·SQLite·SQL Server는 위치 0을 문자열 앞의 빈칸처럼 세어
+          <code>'he'</code>를 주고, Oracle은 0을 1로 취급해 <code>'hel'</code>을
+          준다. 오류가 나지 않으니 더 위험하다. 다른 언어의 0부터 세는 습관을
+          가져오면 DB를 옮길 때마다 한 글자씩 어긋난다. 시작 위치는 1부터 적는
+          것으로 통일한다.
+        </p>
+        <p>
+          <strong>길이는 글자 수와 바이트 수가 따로 있다.</strong> 한글 한 글자는
+          UTF-8에서 3바이트다. MySQL <code>LENGTH('한글')</code>은 6,
+          <code>CHAR_LENGTH('한글')</code>은 2를 준다. PostgreSQL은
+          <code>length</code>가 글자 수, <code>octet_length</code>가 바이트
+          수다. <code>SUBSTRING</code> 계열은 대체로 글자 단위로 자르지만,
+          길이를 재는 함수와 섞어 쓰면 바이트 기준으로 위치를 계산하는 실수가
+          생긴다. 이모지는 더 까다롭다. 가족 이모지처럼 여러 코드 포인트가 합쳐진
+          글자는 DB가 보는 글자 수와 사람이 보는 글자 수가 달라서, 중간에서
+          자르면 깨진 기호가 남을 수 있다. 표시용으로 자르는 이름·제목은 자른 뒤
+          화면에서 한 번 확인한다.
+        </p>
+        <p>
+          <strong>숫자와 날짜를 붙일 때 타입 변환이 끼어든다.</strong> MySQL
+          <code>CONCAT</code>과 SQL Server <code>CONCAT</code>은 숫자를 문자열로
+          바꿔 붙여 준다. 그런데 SQL Server에서 <code>+</code>로 붙이면
+          <code>'1' + 2</code>가 문자열 <code>'12'</code> 대신 숫자 3이
+          된다. 숫자 쪽 타입이 우선이라 문자열이 숫자로 변환되기 때문이다.
+          코드 앞자리 0을 붙이는 경우도 비슷하다. 숫자 7을 <code>'0007'</code>로
+          만들려면 MySQL·PostgreSQL·Oracle의 <code>LPAD</code>를 쓰거나,
+          SQL Server에서는 <code>RIGHT('0000' + CAST(n AS varchar), 4)</code>,
+          SQLite에서는 <code>printf('%04d', n)</code>처럼 명시적으로 만든다.
+          이미 네 자리를 넘는 값은 잘려 나가는지 그대로 나오는지 함수마다 다르니
+          경계값을 넣어 확인한다.
+        </p>
+        <p>
+          <strong>고정 길이 컬럼의 뒤 공백.</strong> <code>CHAR(10)</code>에
+          <code>'kim'</code>을 넣으면 뒤에 공백이 채워져 저장되는 DB가 있다.
+          비교에서는 공백이 무시돼 같은 값으로 보이지만, 길이를 재거나 뒤에서
+          자르면 공백이 섞여 나온다. <code>RIGHT</code>로 마지막 글자를 뽑았는데
+          공백이 나오는 경우가 이것이다. 자르기 전에 <code>TRIM</code>을 거치는
+          습관을 들이면, 입력값에 딸려 온 앞뒤 공백까지 함께 정리된다. 다만
+          이름 가운데 공백처럼 의미 있는 공백은 <code>TRIM</code>이 건드리지
+          않으므로 안심해도 된다.
+        </p>
+        <p>
+          <strong>Oracle에서는 빈 문자열이 NULL이다.</strong> Oracle에
+          <code>''</code>를 넣으면 NULL로 저장된다. 그래서 빈 문자열과 NULL을
+          구분하는 조건이 다른 DB와 다르게 동작하고, <code>CONCAT</code>에 빈
+          조각을 넣어도 구분자 문제가 생기지 않는 대신, 값이 비었는지 검사하는
+          코드의 의미가 달라진다. Oracle용 쿼리를 다른 DB로 옮길 때는 이 전제가
+          깨지는 자리부터 찾는다. 반대로 다른 DB의 쿼리를 Oracle로 옮기면
+          빈 문자열 분기가 통째로 죽은 코드가 된다.
+        </p>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>0부터 세어 첫 글자를 놓친다.</strong>
+            <code>SUBSTRING(name, 0, 1)</code>로 첫 글자를 뽑으려 하면 DB에 따라
+            빈 문자열이 나오거나 우연히 맞아떨어진다. 첫 글자는 시작 위치 1이다.
+          </li>
+          <li>
+            <strong>MySQL에서 <code>||</code>로 합친다.</strong> 기본 설정에서는
+            OR 연산이라 결과가 0이나 1로 나온다. 오류가 없어서 한참 뒤에야
+            발견된다. 합치기는 <code>CONCAT</code>으로 적는다.
+          </li>
+          <li>
+            <strong>NULL이 섞인 <code>CONCAT</code> 결과를 확인하지 않는다.</strong>
+            MySQL에서는 조각 하나가 NULL이면 전체가 NULL이 되어 이름 칸이 통째로
+            빈다. 선택 항목은 <code>CONCAT_WS</code>나 <code>COALESCE</code>로
+            먼저 정리한다.
+          </li>
+          <li>
+            <strong>구분자가 없는 행을 생각하지 않는다.</strong> 위치 함수의 0,
+            <code>SUBSTRING_INDEX</code>의 원본 전체 반환처럼, 찾지 못했을 때의
+            결과가 조용히 그럴듯한 값을 만든다. 구분자 없는 샘플을 꼭 넣어 본다.
+          </li>
+          <li>
+            <strong>하이픈·공백이 섞인 원본에 고정 위치로 자른다.</strong>
+            형식이 통일되지 않은 전화번호·사업자번호는 위치가 행마다 다르다.
+            구분자를 지우거나 저장 형식을 통일한 뒤에 자른다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -231,8 +462,9 @@ SELECT CONCAT('서울', '특별시');</code></pre>
             OR이라 결과가 0이나 1이 된다. 합치기는 <code>CONCAT</code>을 쓴다.
           </li>
           <li>
-            <strong>CONCAT에 NULL이 섞이면 결과를 확인한다.</strong> MySQL·PostgreSQL은
-            전체가 NULL이 되고, SQL Server만 빈 문자열로 취급한다. 구분자가 있으면
+            <strong>CONCAT에 NULL이 섞이면 결과를 확인한다.</strong> MySQL <code>CONCAT</code>과 <code>||</code>는
+            전체가 NULL이 되고, SQL Server <code>CONCAT</code>과 PostgreSQL
+            <code>concat</code>은 NULL을 건너뛴다. 구분자가 있으면
             <code>CONCAT_WS</code>가 안전하다.
           </li>
           <li>
@@ -241,8 +473,55 @@ SELECT CONCAT('서울', '특별시');</code></pre>
           </li>
           <li>
             <strong>음수 시작 위치는 DB마다 다르다.</strong> MySQL·Oracle은 뒤에서 세지만,
-            SQL Server는 음수를 지원하지 않는다.
+            SQL Server <code>SUBSTRING</code>은 음수를 뒤에서 세는 뜻으로 받지 않으니 <code>RIGHT</code>를 쓴다.
           </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>Q. 마지막 네 자리만 뽑으려면 어떻게 하나요?</h3>
+        <p>
+          MySQL·PostgreSQL·SQL Server는 <code>RIGHT(카드번호, 4)</code>가 가장
+          읽기 쉽다. Oracle과 SQLite는 <code>substr(카드번호, -4)</code>처럼 음수
+          시작 위치로 뒤에서 센다. 값이 네 자리보다 짧으면 있는 만큼만 나오므로,
+          짧은 값이 섞이는 데이터라면 길이를 먼저 검사해 마스킹이 뚫리지 않게
+          한다.
+        </p>
+        <h3>Q. 구분자 뒤 전부를 가져오려면요?</h3>
+        <p>
+          위치를 찾아 그다음부터 끝까지 자르면 된다. SQLite·MySQL 계열은
+          <code>substr(email, instr(email, '@') + 1)</code>, PostgreSQL은
+          <code>substring(email from position('@' in email) + 1)</code>,
+          SQL Server는 <code>SUBSTRING(email, CHARINDEX('@', email) + 1, LEN(email))</code>
+          처럼 쓴다. 길이를 생략할 수 있는 DB도 있지만, SQL Server처럼 길이가
+          필수인 곳이 있어 옮길 때 주의한다. 구분자가 없을 때 위치가 0이 되는
+          문제는 5절 패턴 1처럼 <code>CASE</code>로 가른다.
+        </p>
+        <h3>Q. 합쳤더니 결과가 통째로 NULL이 됐습니다.</h3>
+        <p>
+          조각 중 하나가 NULL일 가능성이 크다. MySQL <code>CONCAT</code>과
+          <code>||</code> 연산자는 NULL이 섞이면 전체가 NULL이 된다. 조각마다
+          <code>COALESCE(조각, '')</code>로 감싸거나, 구분자로 잇는 경우라면
+          NULL을 건너뛰는 <code>CONCAT_WS</code>로 바꾼다. SQL Server
+          <code>CONCAT</code>과 PostgreSQL <code>concat</code>은 NULL을 건너뛰므로,
+          같은 쿼리가 DB마다 다르게 보이는 원인이 되기도 한다.
+        </p>
+        <h3>Q. 한글 이름의 글자 수가 예상과 다르게 나옵니다.</h3>
+        <p>
+          바이트 수를 세는 함수를 쓰고 있을 수 있다. MySQL은
+          <code>CHAR_LENGTH</code>, PostgreSQL은 <code>length</code>가 글자
+          수다. 자모가 분리된 형태로 저장된 한글은 한 글자가 여러 코드 포인트로
+          세어질 수도 있다. 길이를 기준으로 자르는 코드라면 실제 데이터 샘플로
+          글자 수부터 확인한다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>시작 위치를 1부터 셌는가. 0을 쓴 자리가 없는가.</li>
+          <li>쓰는 DB에서 <code>||</code>가 합치기인지, <code>CONCAT</code>의 NULL 취급이 무엇인지 확인했는가.</li>
+          <li>구분자가 없는 행, NULL인 행, 빈 문자열인 행을 샘플에 넣어 봤는가.</li>
+          <li>하이픈·공백처럼 형식이 섞인 원본은 자르기 전에 통일했는가.</li>
+          <li>한글·이모지가 섞인 값은 글자 수 기준으로 자르고 화면에서 확인했는가.</li>
+          <li>자른 결과를 조건으로 쓴다면 인덱스를 타지 못하는 쿼리가 되지 않는지 봤는가.</li>
         </ul>
 
         <div class="related">
@@ -250,6 +529,8 @@ SELECT CONCAT('서울', '특별시');</code></pre>
           <ul>
             <li><a href="/blog/sql-like-escape/">SQL LIKE 검색에서 %·_ 들어간 데이터 찾기 — ESCAPE 방법</a></li>
             <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
+            <li><a href="/blog/sql-null-coalesce/">SQL NULL 처리 — COALESCE·NULLIF로 빈 값 채우기</a></li>
+            <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 — DATE_FORMAT·TO_CHAR·FORMAT DB별 비교</a></li>
           </ul>
         </div>
       </article>
