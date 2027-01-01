@@ -47,7 +47,7 @@
         "description": "Unexpected token은 JSON 문법이 틀렸다는 뜻이다. 작은따옴표, 마지막 쉼표, 주석, 따옴표 없는 키가 흔한 원인. stringify의 순환 참조·BigInt 에러까지.",
         "inLanguage": "ko",
         "datePublished": "2026-12-09",
-        "dateModified": "2026-12-09",
+        "dateModified": "2027-01-02",
         "author": { "@type": "Person", "name": "까치머리", "url": "https://monopoint.app/about/" },
         "publisher": { "@type": "Organization", "name": "monopoint", "url": "https://monopoint.app/" },
         "mainEntityOfPage": "https://monopoint.app/blog/js-json-parse-error/"
@@ -94,7 +94,7 @@
           JSON.parse를 했더니 Unexpected token이 뜬다. JSON은 자바스크립트 객체 리터럴과
           달라서, 작은따옴표 하나, 쉼표 하나에도 바로 에러다.
         </p>
-        <p class="meta-line">2026-12-09 · 까치머리</p>
+        <p class="meta-line">2026-12-09 · Updated 2027-01-02 · 까치머리</p>
       </header>
 
       <article class="post-body">
@@ -280,6 +280,177 @@ const data = await res.json();</code></pre>
         <p>마지막으로, 파싱한 객체의 모양을 믿지 않는 것도 중요합니다. 필드가 없거나 타입이 다르면 이후 코드에서 더 찾기 어려운 오류가 됩니다. 필요한 필드만 골라 기본값을 채우고, 배열이어야 할 값이 배열인지 확인한 뒤 사용하는 습관이 실무에서는 파싱 자체보다 더 큰 차이를 만듭니다.</p>
 
         <p>오류 메시지의 위치 정보도 활용할 수 있습니다. 브라우저에 따라 메시지에 문자 위치가 포함되므로, 긴 문자열을 눈으로 훑기 전에 그 위치 앞뒤를 잘라 확인하면 원인을 빨리 찾을 수 있습니다. 서버가 만든 JSON이라면 생성 쪽 코드에서 이스케이프가 빠졌는지, 클라이언트가 만든 문자열이라면 따옴표와 줄바꿈 처리가 올바른지 나눠서 보는 것이 순서입니다. 원인을 한 번에 단정하지 말고 입력 원본, 상태 코드, 파싱 위치 세 가지를 차례로 확인하면 대부분의 JSON 오류는 몇 분 안에 좁혀집니다.</p>
+        <h2>4. 방법 선택 가이드</h2>
+        <p>
+          파싱 방법이 여럿이라 헷갈리기 쉽지만, 고르는 기준은 단순하다. 응답이
+          JSON이라는 보장이 있고 상태 코드까지 확인했다면 <code>res.json()</code>으로
+          충분하다. 반대로 상태 코드가 섞여 오거나, 실패했을 때 본문을 로그로 남겨야
+          한다면 <code>res.text()</code>로 먼저 받아 직접 파싱하는 쪽이 낫다. 텍스트를
+          손에 쥐고 있어야 "서버가 HTML을 돌려줬는지, 빈 본문인지, 깨진 JSON인지"를
+          구분할 수 있기 때문이다. <code>res.json()</code>은 실패하면 예외만 던지고
+          본문을 다시 읽을 수 없게 된다. 본문은 한 번만 읽을 수 있다는 점도 함께
+          기억해 두면 좋다.
+        </p>
+        <p>
+          저장소에서 읽는 값처럼 실패해도 화면이 살아야 하는 경우에는, 예외를 잡아
+          기본값으로 돌아가는 경로를 만든다. 이때 실패한 원본을 조용히 지우지 말고
+          콘솔이나 로그에 남긴다. 기본값으로 덮어쓴 뒤에는 원인이 사라져, 같은 문제가
+          반복돼도 찾을 길이 없어진다. 날짜나 큰 숫자처럼 문자열로 오간 값을 원래
+          타입으로 되돌려야 한다면 <code>reviver</code>를 쓴다. 다만 키 이름만 보고
+          무조건 날짜로 바꾸면, 우연히 같은 이름의 일반 문자열까지 날짜가 되므로
+          값의 모양까지 함께 확인하는 편이 안전하다.
+        </p>
+        <p>
+          반대로 객체를 문자열로 만들 때는 손으로 이어 붙이지 말고
+          <code>JSON.stringify</code>에 맡긴다. 따옴표, 줄바꿈, 역슬래시 이스케이프를
+          직접 처리하다 보면 입력에 큰따옴표 하나만 섞여도 깨진 JSON이 된다. 순환
+          참조나 BigInt처럼 기본 변환이 안 되는 값은 <code>replacer</code>로 빼거나
+          문자열로 바꾼다. 주석이나 마지막 쉼표를 허용하는 JSON5 같은 확장 문법은,
+          사람이 손으로 쓰는 설정 파일에는 편하지만 서버 응답 파싱에 쓰면 서버 쪽
+          버그를 조용히 덮어 버린다. 받는 쪽은 표준 JSON만 받는다고 정해 두는 편이
+          문제를 빨리 드러낸다.
+        </p>
+
+        <h2>5. 실전 패턴 3가지</h2>
+        <h3>패턴 1. 오류 위치 앞뒤를 잘라서 보여주기</h3>
+        <p>
+          긴 JSON 문자열에서 어디가 틀렸는지 눈으로 찾는 건 고역이다. 에러 메시지에
+          위치(position)가 들어 있으면 그 앞뒤만 잘라 로그에 남긴다. 메시지에 위치가
+          없는 브라우저도 있으니, 위치를 못 찾으면 본문 앞부분만이라도 남긴다. 서버
+          응답 전체를 로그에 찍으면 개인정보가 섞일 수 있어, 잘라 낸 조각만 남기는
+          습관이 중요하다.
+        </p>
+        <pre><code>function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    const m = /position (\d+)/.exec(e.message);
+    if (m) {
+      const at = Number(m[1]);
+      console.error('JSON 오류 위치 근처:', text.slice(Math.max(0, at - 20), at + 20));
+    } else {
+      console.error('JSON 오류, 본문 앞부분:', text.slice(0, 100));
+    }
+    throw e;
+  }
+}</code></pre>
+        <h3>패턴 2. 파싱한 뒤 모양을 정규화하기</h3>
+        <p>
+          파싱이 성공했다고 바로 쓰면 안 된다. 서버가 목록을 객체 하나로 돌려주거나,
+          숫자를 문자열로 보내는 일은 흔하다. 쓰는 쪽에서 매번 방어하기보다, 받는
+          경계에서 한 번 정규화해 두면 이후 코드가 단순해진다. 배열이어야 할 값은
+          배열인지 확인하고, 숫자는 변환 결과가 <code>NaN</code>인지까지 본다.
+        </p>
+        <pre><code>function normalizeUser(raw) {
+  const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  const tags = Array.isArray(data.tags) ? data.tags : [];
+  const age = Number(data.age);
+  return {
+    name: typeof data.name === 'string' ? data.name : '',
+    age: Number.isNaN(age) ? null : age,
+    tags,
+  };
+}
+
+normalizeUser('{"name":"민수","age":"30","tags":"vip"}');
+// { name: '민수', age: 30, tags: [] }</code></pre>
+        <h3>패턴 3. 순환 참조가 있어도 stringify 하기</h3>
+        <p>
+          앞에서는 순환되는 키 이름을 알고 있을 때 빼는 방법을 봤다. 키를 모르는
+          범용 객체라면, 이미 본 객체를 기억해 두었다가 다시 만나면 빼는 방식이
+          통한다. 다만 같은 객체를 두 곳에서 참조하는 경우에도 두 번째 참조가
+          사라지므로, 로그용으로 찍을 때만 쓰고 저장용 데이터에는 구조 자체를
+          고치는 편이 낫다.
+        </p>
+        <pre><code>function safeStringify(value) {
+  const seen = new WeakSet();
+  return JSON.stringify(value, (key, v) =&gt; {
+    if (v &amp;&amp; typeof v === 'object') {
+      if (seen.has(v)) return undefined;
+      seen.add(v);
+    }
+    return v;
+  });
+}
+
+const a = { name: 'a' };
+a.self = a;
+safeStringify(a); // '{"name":"a"}'</code></pre>
+
+        <h2>6. 함정 심화</h2>
+        <p>
+          파일 맨 앞에 붙은 BOM(보이지 않는 문자 U+FEFF)도 파싱을 깨뜨린다. 윈도우
+          메모장 등에서 저장한 JSON 파일을 읽어 오면 첫 글자에 BOM이 섞여
+          <code>Unexpected token</code>이 뜰 수 있다. 파일에서 읽은 문자열이라면
+          파싱 전에 앞의 BOM 하나를 떼어 내면 된다. 같은 키가 두 번 나오는 중복
+          키에서는 뒤의 값이 앞의 값을 덮는다. 서버가 중복 키를 보내면
+          앞의 값은 조용히 사라지므로, 값이 이상하면 원본 문자열에서 키가 두 번
+          나오는지부터 본다.
+        </p>
+        <pre><code>JSON.parse('\uFEFF{"a":1}'); // SyntaxError: Unexpected token '﻿'
+JSON.parse('{"a":1,"a":2}').a; // 2 — 뒤의 값이 이긴다
+
+// 파일에서 읽은 문자열은 BOM을 먼저 떼기
+const clean = text.replace(/^\uFEFF/, '');
+JSON.parse(clean);</code></pre>
+        <p>
+          숫자도 조용히 바뀐다. 자바스크립트 숫자로 정확히 표현할 수 있는 정수
+          범위를 넘으면, 파싱하는 순간 끝자리가 달라진다. 긴 식별자나 주문번호를
+          숫자로 주고받으면 이 문제가 생기니, 정확해야 하는 값은 문자열로 주고받는
+          편이 안전하다. <code>NaN</code>과 <code>Infinity</code>는 stringify에서
+          에러 없이 <code>null</code>로 바뀌어 들어가고, <code>-0</code>은
+          <code>0</code>이 된다. 계산 결과가 이상해 <code>null</code>로 저장돼
+          있다면, 저장 전에 값이 유한한지 확인하는 검사가 빠져 있는 경우가 많다.
+        </p>
+        <pre><code>JSON.parse('{"id":9007199254740993}').id; // 9007199254740992 — 끝자리가 바뀐다
+JSON.stringify({ a: NaN, b: Infinity });   // '{"a":null,"b":null}'
+JSON.stringify(-0);                        // '0'</code></pre>
+        <p>
+          <code>Map</code>과 <code>Set</code>은 stringify하면 빈 객체 <code>{}</code>가
+          된다. 에러가 나지 않아 더 찾기 어렵다. 배열로 바꿔 저장하고 읽을 때
+          되돌리거나, 처음부터 배열로 들고 있는 편이 낫다. 또 객체에
+          <code>toJSON</code> 메서드가 있으면 stringify는 그 반환값을 쓴다.
+          <code>Date</code>가 문자열이 되는 것도 이 때문이다. 예상과 다른 값이
+          저장됐다면, 그 객체가 <code>toJSON</code>을 갖고 있는지 확인한다.
+        </p>
+        <pre><code>JSON.stringify({ m: new Map([['a', 1]]), s: new Set([1, 2]) });
+// '{"m":{},"s":{}}' — 내용이 사라진다
+
+// Map은 배열로 바꿔 저장하기
+JSON.stringify({ m: [...new Map([['a', 1]])] }); // '{"m":[["a",1]]}'</code></pre>
+
+        <h2>7. 흔한 실수 5가지</h2>
+        <ol>
+          <li>
+            <strong>깊은 복사에 <code>JSON.parse(JSON.stringify(obj))</code>를 쓴다.</strong>
+            날짜는 문자열이 되고, <code>Map</code>·<code>Set</code>·함수·<code>undefined</code>는
+            사라진다. 단순한 데이터만 복사할 때 쓰고, 그 밖에는
+            <code>structuredClone</code>을 먼저 떠올린다.
+          </li>
+          <li>
+            <strong>파싱 실패를 잡아 빈 객체를 돌려주고 끝낸다.</strong> 화면은
+            살아나지만 원인이 로그에도 남지 않아, 서버가 HTML을 돌려주는 상황에서도
+            "데이터가 비었다"로만 보인다. 기본값으로 돌아가더라도 원본 조각과 상태
+            코드는 남긴다.
+          </li>
+          <li>
+            <strong>손으로 문자열을 이어 붙여 JSON을 만든다.</strong> 값에 큰따옴표나
+            줄바꿈이 섞이는 순간 깨진다. 객체를 만들고 <code>stringify</code>에
+            맡기면 이스케이프를 신경 쓸 일이 없다.
+          </li>
+          <li>
+            <strong>두 번 인코딩된 문자열을 한 번만 파싱한다.</strong> 서버가 JSON
+            문자열을 다시 JSON으로 감싸 보내면, 한 번 파싱한 결과는 객체 대신
+            문자열이다. 결과가 문자열이면 한 번 더 파싱해야 하는지, 서버 쪽에서
+            고칠 수 있는지 확인한다.
+          </li>
+          <li>
+            <strong><code>eval</code>이나 <code>Function</code>으로 파싱한다.</strong>
+            작은따옴표와 주석까지 통과해 편해 보이지만, 문자열 안에 코드가 섞이면
+            그대로 실행된다. 외부에서 온 문자열에는 절대 쓰지 않는다.
+          </li>
+        </ol>
+
         <h2>주의점</h2>
         <ul>
           <li>
@@ -305,6 +476,46 @@ const data = await res.json();</code></pre>
             <strong>날짜는 문자열로 오간다.</strong> <code>Date</code>는 stringify에서
             문자열이 되고, parse한 뒤에는 <code>reviver</code>로 다시 날짜로 바꾼다.
           </li>
+        </ul>
+
+        <h2>FAQ</h2>
+        <h3>빈 문자열을 파싱하면 왜 에러가 나나요?</h3>
+        <p>
+          빈 문자열은 JSON 값이 될 수 없어서 <code>Unexpected end of JSON input</code>
+          에러가 난다. 응답 본문이 비어 있거나 204처럼 본문이 없는 응답을 파싱하려
+          할 때 자주 만난다. 파싱 전에 문자열이 비었는지 확인하고, 비었으면
+          기본값이나 <code>null</code>로 처리한다.
+        </p>
+        <h3>파싱했는데 객체 대신 문자열이 나옵니다</h3>
+        <p>
+          두 번 인코딩된 경우다. 서버가 객체를 문자열로 바꾼 뒤, 그 문자열을 다시
+          JSON 응답에 실어 보낸 것이다. 한 번 더 파싱하면 객체가 되지만, 근본
+          해결은 서버가 객체를 그대로 돌려주는 것이다. 클라이언트에서 임시로 두 번
+          파싱한다면, 결과가 문자열일 때만 두 번째 파싱을 하도록 조건을 건다.
+        </p>
+        <h3>숫자 키는 어떻게 되나요?</h3>
+        <p>
+          JSON의 키는 언제나 문자열이다. <code>{"1": "a"}</code>를 파싱하면 키는
+          문자열 <code>"1"</code>이지만, 자바스크립트 객체에서는 숫자처럼 접근해도
+          같은 키를 찾는다. 반대로 객체를 stringify하면 숫자 키도 문자열로
+          나간다. 순서가 중요하면 객체 대신 배열로 주고받는 편이 안전하다.
+        </p>
+        <h3>주석이 있는 설정 파일을 읽고 싶습니다</h3>
+        <p>
+          표준 JSON에는 주석이 없어서 <code>JSON.parse</code>로는 읽을 수 없다.
+          사람이 손으로 쓰는 설정 파일이라면 주석을 허용하는 파서를 따로 쓰거나,
+          주석을 별도 필드로 두는 방식을 택한다. 서버 응답처럼 기계가 만드는
+          JSON에까지 확장 문법을 허용하면, 서버 버그를 덮어 버리니 구분해서 쓴다.
+        </p>
+
+        <h2>체크리스트</h2>
+        <ul>
+          <li>파싱 전에 상태 코드와 본문이 비었는지 확인했는가</li>
+          <li>파싱 실패 시 원본 조각이나 상태 코드를 로그에 남기는가</li>
+          <li>작은따옴표·마지막 쉼표·주석·따옴표 없는 키가 섞이지 않았는가</li>
+          <li>긴 식별자나 금액을 숫자로 주고받아 끝자리가 바뀌지 않는가</li>
+          <li><code>Map</code>·<code>Set</code>·날짜를 저장할 때 변환 규칙을 정했는가</li>
+          <li>파싱한 객체의 필드 타입을 확인한 뒤 쓰는가</li>
         </ul>
 
         <div class="related">
