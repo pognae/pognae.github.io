@@ -199,6 +199,9 @@ def main() -> int:
                 continue
             if re.match(r"^(google|naver)[0-9a-f]+\.html$", html.name):
                 continue
+            # meta refresh 리다이렉트 스텁(about.html·articles/*·faq·guide 등)은 사이트맵에 넣지 않는다.
+            if re.search(r'http-equiv=["\']refresh["\']', html.read_text(encoding="utf-8"), re.I):
+                continue
             page_url = ORIGIN + "/" + ("" if rel == "index.html" else rel.replace("index.html", ""))
             if page_url not in locs:
                 notes.append(f"sitemap.xml에 없음: {page_url}")

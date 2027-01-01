@@ -102,6 +102,18 @@ git push origin main
 확인 항목: 모바일 폭에서 메뉴·표가 넘치지 않는지, 다크 모드 가독성, `ads.txt` 내용,
 HTTPS 유지(Settings → Pages), Actions 워크플로 성공.
 
+## 구URL 리다이렉트 스텁 (2027-01-01 P0)
+
+GitHub Pages에는 서버 리다이렉트가 없으므로 `meta http-equiv="refresh"` + `rel="canonical"` + 안내 링크로 구주소를 보낸다. 리다이렉트 스텁은 `sitemap.xml`에 넣지 않는다.
+
+| 구주소 | 보내는 곳 |
+| --- | --- |
+| `about.html`·`contact.html`·`privacy.html`·`terms.html` | `/about/`·`/contact/`·`/privacy/`·`/terms/` |
+| `articles/<칼럼 슬러그>/` (12편) | `/diary/articles/<슬러그>/` |
+| `faq/`·`guide/` | `/diary/faq/`·`/diary/guide/` |
+
+`/articles/*`·`/faq/`·`/guide/`는 3년 다이어리가 루트에 있던 시절(2026-11-21~12-04) sitemap에 올라 있던 주소다. 오래된 `/blog/YYYY/MM/DD/<slug>/` 글과 `/tools/*`·`/categories/`·`/feed/`는 지금 콘텐츠가 없어 404로 두고 서치콘솔 임시 삭제 목록으로 관리한다.
+
 ## 글 추가 절차 (Day 4 개편 이후)
 
 1. `/blog/<영문-슬러그>/index.html`을 만든다. 기존 글의 `<head>`(title·description·canonical·OG·TechArticle JSON-LD·BreadcrumbList)를 복사해 값만 바꾼다.
