@@ -248,6 +248,38 @@ const data = JSON.parse(text, (key, value) =&gt;
           </table>
         </div>
 
+        <h2>실무에서 자주 만나는 입력과 결과</h2>
+        <p>서버 응답을 다룰 때는 파싱 전에 상태 코드와 본문 앞부분을 함께 확인하는 습관이 중요합니다. 상태 코드가 200이어도 로그인 만료 페이지나 점검 안내 HTML이 돌아올 수 있기 때문입니다. 응답 본문이 중괄호나 대괄호로 시작하지 않으면 JSON이 아닐 가능성을 먼저 의심해야 합니다. 아래 표는 현장에서 자주 보는 입력 형태와 그때 나타나는 결과, 그리고 먼저 확인할 지점을 정리한 것입니다.</p>
+        <div class="table-wrap"><table><thead><tr><th>입력</th><th>결과</th><th>먼저 확인할 것</th></tr></thead><tbody>
+        <tr><td><code>{"name":"민수",}</code></td><td>마지막 쉼표 때문에 파싱 실패</td><td>객체 끝 쉼표 제거</td></tr>
+        <tr><td><code>{'name':'민수'}</code></td><td>작은따옴표 때문에 파싱 실패</td><td>키와 문자열을 큰따옴표로 교체</td></tr>
+        <tr><td><code>&lt;!doctype html&gt;...</code></td><td><code>Unexpected token &lt;</code></td><td>서버 상태 코드와 로그인 만료 여부</td></tr>
+        <tr><td>빈 문자열</td><td><code>Unexpected end of JSON input</code></td><td>응답 본문이 비어 있는지, 204 응답인지</td></tr>
+        <tr><td><code>undefined</code></td><td>파싱 실패</td><td>값을 넘기기 전 기본값 처리</td></tr>
+        <tr><td>날짜 문자열</td><td>문자열로 파싱됨</td><td>필요하면 reviver로 Date 변환</td></tr>
+        </tbody></table></div>
+        <p>로컬 저장소에 설정을 저장할 때도 같은 문제가 생깁니다. 예전 버전이 저장한 값이 깨져 있거나 사용자가 개발자 도구에서 값을 지운 경우, 앱이 시작하자마자 멈출 수 있습니다. 그래서 저장값을 읽는 코드는 파싱 실패 시 기본 설정으로 돌아가는 경로를 반드시 가져야 합니다. 실패한 원본을 그대로 덮어쓰기 전에 콘솔이나 로그에 남겨 두면 원인을 찾기 쉽습니다.</p>
+        <pre><code>function loadSettings() {
+  try {
+    const raw = localStorage.getItem('settings');
+    if (!raw) return { theme: 'light' };
+    return { theme: 'light', ...JSON.parse(raw) };
+  } catch (e) {
+    console.warn('설정 파싱 실패, 기본값 사용', e);
+    return { theme: 'light' };
+  }
+}</code></pre>
+        <p>API 응답에서는 <code>res.json()</code>이 내부에서 파싱까지 수행하므로, 본문이 JSON이 아니면 그 자리에서 예외가 발생합니다. 상태 코드가 정상 범위가 아니면 본문을 텍스트로 먼저 읽어 오류 메시지를 확인하는 편이 디버깅에 유리합니다. 특히 프록시나 게이트웨이가 HTML 오류 페이지를 반환하는 환경에서는 이 차이가 큽니다.</p>
+        <pre><code>const res = await fetch('/api/users');
+if (!res.ok) {
+  const text = await res.text();
+  throw new Error('요청 실패 ' + res.status + ': ' + text.slice(0, 100));
+}
+const data = await res.json();</code></pre>
+        <p>숫자 정밀도도 조용히 문제를 만듭니다. 자바스크립트 숫자는 큰 정수를 정확히 표현하지 못하므로, 긴 식별자나 결제 금액처럼 정확도가 중요한 값은 문자열로 주고받는 편이 안전합니다. 파싱이 성공했다고 해서 값이 원래 숫자와 같다는 보장은 없습니다. 금액 계산 결과를 화면에 표시할 때는 소수점 자리와 반올림 규칙을 별도로 정해야 합니다.</p>
+        <p>마지막으로, 파싱한 객체의 모양을 믿지 않는 것도 중요합니다. 필드가 없거나 타입이 다르면 이후 코드에서 더 찾기 어려운 오류가 됩니다. 필요한 필드만 골라 기본값을 채우고, 배열이어야 할 값이 배열인지 확인한 뒤 사용하는 습관이 실무에서는 파싱 자체보다 더 큰 차이를 만듭니다.</p>
+
+        <p>오류 메시지의 위치 정보도 활용할 수 있습니다. 브라우저에 따라 메시지에 문자 위치가 포함되므로, 긴 문자열을 눈으로 훑기 전에 그 위치 앞뒤를 잘라 확인하면 원인을 빨리 찾을 수 있습니다. 서버가 만든 JSON이라면 생성 쪽 코드에서 이스케이프가 빠졌는지, 클라이언트가 만든 문자열이라면 따옴표와 줄바꿈 처리가 올바른지 나눠서 보는 것이 순서입니다. 원인을 한 번에 단정하지 말고 입력 원본, 상태 코드, 파싱 위치 세 가지를 차례로 확인하면 대부분의 JSON 오류는 몇 분 안에 좁혀집니다.</p>
         <h2>주의점</h2>
         <ul>
           <li>
@@ -278,8 +310,10 @@ const data = JSON.parse(text, (key, value) =&gt;
         <div class="related">
           <h2>관련 글</h2>
           <ul>
-            <li><a href="/blog/js-url-search-params/">JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에</a></li>
             <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
+            <li><a href="/blog/js-phone-hyphen/">JS 휴대폰 번호 하이픈 자동 입력 — 010-1234-5678 포맷·검증·마스킹</a></li>
+            <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
+            <li><a href="/blog/js-url-search-params/">JS URLSearchParams — 쿼리스트링 파싱·수정·삭제 한 번에</a></li>
           </ul>
         </div>
       </article>

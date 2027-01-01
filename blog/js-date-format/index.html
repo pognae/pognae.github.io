@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로</title>
+    <title>자바스크립트 날짜 포맷 YYYY-MM-DD — padStart로 0 채우는 법</title>
     <meta
       name="description"
-      content="getFullYear·getMonth+1·padStart로 오늘 날짜를 2026-12-06 06:04:42 형태로 뽑는 함수 네 줄. toISOString이 9시간 전 날짜를 주는 이유와 오전 9시 전에 하루 전 날짜가 나오는 함정까지 실행 결과로 확인했다."
+      content="자바스크립트 Date를 YYYY-MM-DD HH:mm:ss 문자열로 바꾸는 함수와 getMonth()+1, padStart로 한 자리 숫자에 0을 채우는 방법, 타임존 주의점까지 정리했습니다."
     />
     <link rel="canonical" href="https://monopoint.app/blog/js-date-format/" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -21,10 +21,10 @@
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="monopoint" />
     <meta property="og:locale" content="ko_KR" />
-    <meta property="og:title" content="자바스크립트 날짜 포맷 YYYY-MM-DD HH:mm:ss — padStart 함수 하나로" />
+    <meta property="og:title" content="자바스크립트 날짜 포맷 YYYY-MM-DD — padStart로 0 채우는 법" />
     <meta
       property="og:description"
-      content="라이브러리 없이 네 줄. UTC 때문에 날짜가 하루 어긋나는 자리 세 곳."
+      content="자바스크립트 Date를 YYYY-MM-DD HH:mm:ss 문자열로 바꾸는 함수와 getMonth()+1, padStart로 한 자리 숫자에 0을 채우는 방법, 타임존 주의점까지 정리했습니다."
     />
     <meta property="og:url" content="https://monopoint.app/blog/js-date-format/" />
     <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
@@ -388,10 +388,10 @@ isNaN(d.getTime());  // true ← 이걸로 걸러낸다</code></pre>
         <div class="related">
           <h2>관련 글</h2>
           <ul>
-            <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 정리</a></li>
-            <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</a></li>
-            <li><a href="/blog/sql-null-coalesce/">SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</a></li>
+            <li><a href="/blog/js-json-parse-error/">JS JSON.parse·JSON.stringify 에러 잡기 — Unexpected token 원인부터</a></li>
             <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
+            <li><a href="/blog/js-phone-hyphen/">JS 휴대폰 번호 하이픈 자동 입력 — 010-1234-5678 포맷·검증·마스킹</a></li>
+            <li><a href="/blog/js-string-trim-replace/">JS 문자열 공백 제거·치환 — trim·replaceAll·정규식 3가지</a></li>
           </ul>
         </div>
       </article>

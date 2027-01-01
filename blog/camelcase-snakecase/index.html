@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>카멜케이스(camelCase) ↔ 스네이크케이스(snake_case) 변환 — JS 정규식 3줄</title>
+    <title>카멜케이스 스네이크케이스 변환 — JS 정규식 3줄로 바꾸는 법</title>
     <meta
       name="description"
-      content="DB는 snake_case, 자바스크립트는 camelCase. replace와 정규식 3줄로 오가는 함수, URL·ID 같은 약어에서 깨지는 이유, SQL의 LOWER와 REGEXP_REPLACE 차이까지 정리했다."
+      content="camelCase를 snake_case로, snake_case를 camelCase로 바꾸는 자바스크립트 정규식과 연속 대문자·숫자가 섞일 때 틀리는 경우를 예제로 정리했습니다."
     />
     <link rel="canonical" href="https://monopoint.app/blog/camelcase-snakecase/" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -21,10 +21,10 @@
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="monopoint" />
     <meta property="og:locale" content="ko_KR" />
-    <meta property="og:title" content="카멜케이스(camelCase) ↔ 스네이크케이스(snake_case) 변환 — JS 정규식 3줄" />
+    <meta property="og:title" content="카멜케이스 스네이크케이스 변환 — JS 정규식 3줄로 바꾸는 법" />
     <meta
       property="og:description"
-      content="replace 정규식으로 오가는 함수, 약어(URL·ID)에서 깨지는 이유, SQL의 LOWER·REGEXP_REPLACE 차이."
+      content="camelCase를 snake_case로, snake_case를 camelCase로 바꾸는 자바스크립트 정규식과 연속 대문자·숫자가 섞일 때 틀리는 경우를 예제로 정리했습니다."
     />
     <meta property="og:url" content="https://monopoint.app/blog/camelcase-snakecase/" />
     <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
@@ -414,8 +414,9 @@ toCamel('__user__name__'); // 'UserName__'</code></pre>
         <div class="related">
           <h2>관련 글</h2>
           <ul>
-            <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준</a></li>
-            <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
+            <li><a href="/blog/js-array-unique/">자바스크립트 배열 중복 제거 — Set·filter·객체 id 기준 3가지</a></li>
+            <li><a href="/blog/js-checkbox-select-all/">JS 체크박스 전체 선택/해제 — indeterminate 중간 상태까지</a></li>
+            <li><a href="/blog/js-classlist-toggle/">JS 요소 토글 — classList.toggle 한 줄로 열고 닫기</a></li>
             <li><a href="/blog/js-number-comma/">JS 숫자 3자리마다 콤마 찍기·지우기 — toLocaleString·정규식</a></li>
           </ul>
         </div>

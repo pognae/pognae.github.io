@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이</title>
+    <title>COALESCE 뜻과 사용법 — SQL NULL을 기본값으로 바꾸는 법</title>
     <meta
       name="description"
-      content="COALESCE는 어느 DB에서나 되고 IFNULL은 MySQL, NVL은 Oracle, ISNULL은 SQL Server다. NULL이 산술 계산을 통째로 날리는 예와 DB별 결과 표, 잘려 나가는 ISNULL까지 실행 결과로 정리했다."
+      content="COALESCE 뜻은 NULL이 아닌 첫 값을 고르는 것입니다. MySQL IFNULL, Oracle NVL, SQL Server ISNULL과의 차이와 실무 쿼리 예제를 정리했습니다."
     />
     <link rel="canonical" href="https://monopoint.app/blog/sql-null-coalesce/" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -21,10 +21,10 @@
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="monopoint" />
     <meta property="og:locale" content="ko_KR" />
-    <meta property="og:title" content="SQL NULL 기본값으로 바꾸기 — COALESCE·IFNULL·NVL·ISNULL 차이" />
+    <meta property="og:title" content="COALESCE 뜻과 사용법 — SQL NULL을 기본값으로 바꾸는 법" />
     <meta
       property="og:description"
-      content="DB마다 다른 NULL 대체 함수와 값이 NULL일 때 계산이 사라지는 자리, ISNULL이 잘리는 이유."
+      content="COALESCE 뜻은 NULL이 아닌 첫 값을 고르는 것입니다. MySQL IFNULL, Oracle NVL, SQL Server ISNULL과의 차이와 실무 쿼리 예제를 정리했습니다."
     />
     <meta property="og:url" content="https://monopoint.app/blog/sql-null-coalesce/" />
     <meta property="og:image" content="https://monopoint.app/assets/og-image.png" />
@@ -537,12 +537,10 @@ ORDER BY COALESCE(point, -1) DESC, id;
         <div class="related">
           <h2>관련 글</h2>
           <ul>
-            <li><a href="/blog/sql-date-format/">SQL 날짜 포맷 변환 — DATE_FORMAT·TO_CHAR·CONVERT 정리</a></li>
-            <li><a href="/blog/sql-duplicate-rows/">SQL 중복 데이터 조회·삭제 — ROW_NUMBER()와 GROUP BY COUNT</a></li>
-            <li><a href="/blog/sql-inner-left-join/">SQL INNER JOIN vs LEFT JOIN — 차이와 NULL 함정</a></li>
-            <li><a href="/blog/sql-group-by/">SQL GROUP BY로 상태별·고객별 건수와 합계 구하기 — HAVING까지</a></li>
-            <li><a href="/blog/sql-not-in-null/">SQL IN vs NOT IN — NULL이 끼면 NOT IN은 아무것도 안 나온다</a></li>
-            <li><a href="/blog/camelcase-snakecase/">카멜케이스 ↔ 스네이크케이스 변환 — JS 정규식 3줄</a></li>
+            <li><a href="/blog/sql-order-by/">SQL ORDER BY 정렬 — 최신순·금액순과 NULL·동점 처리까지</a></li>
+            <li><a href="/blog/sql-substring-concat/">SQL 문자열 자르기·합치기 — SUBSTRING·CONCAT·|| DB별 문법 정리</a></li>
+            <li><a href="/blog/sql-case-when-label/">SQL CASE WHEN으로 코드값(Y/N·1/2) 한글 라벨로 바꾸기</a></li>
+            <li><a href="/blog/sql-date-format/">MySQL 날짜 포맷 DATE_FORMAT — YYYY-MM-DD HH:mm:ss로 바꾸는 법</a></li>
           </ul>
         </div>
       </article>
